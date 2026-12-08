@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Científica Inca · Análisis de Ventas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --brand:#0a4fa8;--brand-2:#083d82;--primary:#0a4fa8;--primary-soft:#e8f0fb;
+  --bg:#f3f5f9;--panel:#ffffff;--panel-2:#f8fafc;--text:#1a2332;--muted:#5d6b82;--line:#e2e7ef;
+  --grid:rgba(20,30,50,.07);--obj:#b9c5d8;--ok:#1f9d55;--warn:#e09b00;--bad:#d64550;
+  --input-bg:#ffffff;--shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --primary:#5b9bf0;--primary-soft:#16273f;--bg:#0e131b;--panel:#161d28;--panel-2:#1b2330;--text:#e5eaf2;--muted:#93a1b6;
+    --line:#273244;--grid:rgba(255,255,255,.07);--obj:#3d4b62;--input-bg:#121923;--shadow:none;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --primary:#5b9bf0;--primary-soft:#16273f;--bg:#0e131b;--panel:#161d28;--panel-2:#1b2330;--text:#e5eaf2;--muted:#93a1b6;
+  --line:#273244;--grid:rgba(255,255,255,.07);--obj:#3d4b62;--input-bg:#121923;--shadow:none;color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:7px 12px}
+button:hover{border-color:var(--primary)}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button.primary:hover{background:var(--brand-2)}
+button.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+button:disabled{opacity:.5;cursor:not-allowed}
+/* Sidebar */
+#sidebar{position:fixed;inset:0 auto 0 0;width:236px;background:var(--brand);color:#fff;display:flex;flex-direction:column;z-index:30;transition:transform .2s}
+.brand{display:flex;gap:10px;align-items:center;padding:18px 16px 14px}
+.logo{width:38px;height:38px;border-radius:10px;background:#fff;color:var(--brand);display:grid;place-items:center;font-weight:800;letter-spacing:-.5px}
+.brand b{display:block;font-size:15px}.brand small{opacity:.75;font-size:12px}
+.year-box{padding:6px 16px 14px;border-bottom:1px solid rgba(255,255,255,.15)}
+.year-box label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.7}
+#yearTabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#yearTabs button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff;padding:5px 10px;font-weight:600}
+#yearTabs button.on{background:#fff;color:var(--brand);border-color:#fff}
+#yearTabs button.add{font-weight:400;opacity:.8}
+#nav{padding:10px 8px;flex:1;overflow:auto}
+#nav a{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;padding:9px 12px;border-radius:8px;opacity:.85;margin-bottom:2px}
+#nav a:hover{background:rgba(255,255,255,.1);opacity:1}
+#nav a.on{background:rgba(255,255,255,.18);opacity:1;font-weight:600}
+#nav .sep{font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.6;padding:14px 12px 6px}
+#nav .ic{width:18px;text-align:center}
+.side-foot{padding:12px 16px;font-size:11px;opacity:.7;border-top:1px solid rgba(255,255,255,.15)}
+/* Header */
+#app{margin-left:236px;min-height:100%}
+header{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 22px;flex-wrap:wrap}
+.h-title{display:flex;align-items:center;gap:10px;flex:1;min-width:220px}
+.h-title h1{font-size:17px;margin:0}
+.pill{background:var(--primary-soft);color:var(--primary);font-weight:700;border-radius:999px;padding:2px 10px;font-size:13px}
+.pill.ro{background:#fdf1d8;color:#8a5a00}
+:root[data-theme="dark"] .pill.ro{background:#3a2e12;color:#f2c766}
+.h-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#saveState{font-size:12px;color:var(--muted);margin-right:4px}
+.icon-btn{padding:7px 10px}
+#menuBtn{display:none}
+main{padding:22px;max-width:1500px}
+/* Content */
+.view-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.view-head h2{margin:0;font-size:22px}
+.view-head p{margin:2px 0 0;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.kpi .lb{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.kpi .vl{font-size:23px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .sb{font-size:12px;color:var(--muted);margin-top:2px}
+.bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;border-radius:4px}
+.good{color:var(--ok)}.mid{color:var(--warn)}.bad{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px;min-width:0}
+.grid2 .card,.grid4 .card{margin-bottom:0}
+.card h3{margin:0 0 2px;font-size:15px}
+.card .hint{color:var(--muted);font-size:12px;margin:0 0 10px}
+.chart{position:relative;height:300px}
+.chart.sm{height:190px}
+.legend{list-style:none;padding:0;margin:10px 0 0;font-size:12.5px}
+.legend li{display:flex;align-items:center;gap:6px;padding:2px 0}
+.legend .dot{width:10px;height:10px;border-radius:3px;flex:none}
+.legend .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend .pc{font-weight:600;font-variant-numeric:tabular-nums}
+.legend .am{color:var(--muted);font-variant-numeric:tabular-nums;width:92px;text-align:right}
+/* Tables */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table.grid{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+table.grid th,table.grid td{border-bottom:1px solid var(--line);padding:0;white-space:nowrap;text-align:right}
+table.grid th{background:var(--panel-2);font-weight:600;color:var(--muted);padding:8px 8px;font-size:12px;position:sticky;top:0}
+table.grid td.txt{padding:6px 8px}
+table.grid .lbl{text-align:left;position:sticky;left:0;background:var(--panel);z-index:2;padding:6px 10px;min-width:210px;font-weight:500}
+table.grid th.lbl{background:var(--panel-2);z-index:3}
+table.grid tr.grp td{background:var(--primary-soft);color:var(--primary);font-weight:700;text-align:left;padding:6px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+table.grid tr.grp td.lbl{background:var(--primary-soft)}
+table.grid td.tot{font-weight:700;padding:6px 10px;background:var(--panel-2);min-width:110px}
+table.grid tr.sum td{font-weight:700;background:var(--panel-2)}
+table.grid tr.sum td.lbl{background:var(--panel-2)}
+table.grid tr.calc td{color:var(--muted);font-size:12px}
+table.grid td.num{padding:6px 8px;min-width:90px}
+input.cell{width:100%;min-width:96px;border:0;background:transparent;color:var(--text);font:inherit;text-align:right;padding:7px 8px;border-radius:0;outline:none}
+input.cell:hover:not(:disabled){background:var(--primary-soft)}
+input.cell:focus{background:var(--input-bg);box-shadow:inset 0 0 0 2px var(--primary)}
+input.cell:disabled{color:var(--text);opacity:1;-webkit-text-fill-color:var(--text)}
+input.cell.zero{color:var(--muted);-webkit-text-fill-color:var(--muted)}
+input.tcell{width:100%;border:1px solid var(--line);background:var(--input-bg);color:var(--text);font:inherit;padding:5px 8px;border-radius:6px}
+input.cell::-webkit-outer-spin-button,input.cell::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input.cell[type=number]{-moz-appearance:textfield}
+.notice{background:var(--primary-soft);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:13px}
+.notice b{color:var(--primary)}
+/* Semáforo */
+.sem{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.light{display:flex;gap:6px;background:#1f2733;padding:6px 8px;border-radius:20px}
+.light span{width:16px;height:16px;border-radius:50%;background:#3a4454}
+.light .r.on{background:#e5484d;box-shadow:0 0 8px #e5484d}
+.light .y.on{background:#f5b301;box-shadow:0 0 8px #f5b301}
+.light .g.on{background:#2bb673;box-shadow:0 0 8px #2bb673}
+.stats{display:flex;gap:18px;flex-wrap:wrap}
+.stats div{min-width:90px}
+.stats small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.stats input.cell{font-size:20px;font-weight:700;text-align:left;padding:2px 4px;min-width:70px;width:80px;border-bottom:1px dashed var(--line)}
+.prog{height:12px;background:var(--line);border-radius:8px;overflow:hidden;position:relative}
+.prog i{position:absolute;inset:0 auto 0 0;border-radius:8px}
+.prog i.p{background:var(--obj)}
+.mini{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+.mini td,.mini th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
+.mini th{color:var(--muted);font-weight:600;font-size:12px}
+.mini td:first-child,.mini th:first-child{text-align:left}
+.mini input.cell{min-width:80px;padding:4px 6px}
+/* Modal + toast */
+.modal{position:fixed;inset:0;background:rgba(10,15,25,.55);display:grid;place-items:center;z-index:100;padding:16px}
+.modal[hidden]{display:none}
+.modal-box{background:var(--panel);color:var(--text);border-radius:14px;max-width:620px;width:100%;max-height:85vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.modal-box h3{margin:0 0 10px}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.modal-box ul{padding-left:18px;margin:6px 0}
+.modal-box .warn{background:#fdf1d8;color:#6b4500;padding:8px 10px;border-radius:8px;font-size:13px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:#1a2332;color:#fff;padding:10px 16px;border-radius:10px;transition:transform .25s;z-index:120;font-size:13px}
+#toast.show{transform:translateX(-50%) translateY(0)}
+/* Responsive */
+@media (max-width:1180px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){
+  #sidebar{transform:translateX(-100%);box-shadow:0 0 30px rgba(0,0,0,.3)}
+  #sidebar.open{transform:none}
+  #app{margin-left:0}
+  #menuBtn{display:inline-block}
+  .grid2{grid-template-columns:1fr}
+  main{padding:14px}
+}
+@media (max-width:560px){.grid4{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<aside id="sidebar">
+  <div class="brand"><div class="logo">CI</div><div><b>Científica Inca</b><small>Análisis de ventas</small></div></div>
+  <div class="year-box"><label>Año</label><div id="yearTabs"></div></div>
+  <nav id="nav"></nav>
+  <div class="side-foot">Los datos se guardan en este navegador. Exportá un JSON para respaldo.</div>
+</aside>
+<div id="app">
+  <header>
+    <button id="menuBtn" class="icon-btn" aria-label="Abrir menú">☰</button>
+    <div class="h-title"><h1>Científica Inca S.A.C.</h1><span id="hYear" class="pill"></span><span id="hRO" class="pill ro" hidden>Solo lectura</span></div>
+    <div class="h-actions">
+      <span id="saveState"></span>
+      <button id="btnXlsx">Importar Excel</button><input type="file" id="fileXlsx" accept=".xlsx,.xls,.xlsm" hidden>
+      <button id="btnExport">Exportar JSON</button>
+      <button id="btnImportJson">Importar JSON</button><input type="file" id="fileJson" accept=".json,application/json" hidden>
+      <button id="btnTheme" class="icon-btn" title="Cambiar modo claro/oscuro" aria-label="Cambiar tema">◐</button>
+    </div>
+  </header>
+  <main id="main"></main>
+</div>
+<div id="modal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <h3 id="mTitle"></h3>
+    <div id="mBody"></div>
+    <div class="modal-actions"><button id="mCancel">Cancelar</button><button id="mOk" class="primary">Confirmar</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* =================== Datos pre-cargados (iguales a data/backup.json) =================== */
+const SEED = { "2025": { "readonly": true, "sinDetalleVendedores": true, "empresa": { "objetivo": [ 53600, 53600, 53600, 53600, 53600, 53600, 53600, 53600, 53600, 53600, 53600, 53600 ], "real": [ 48058, 41209, 63983, 32585, 60233, 63473, 61128, 103563, 78706, 184970, 100198, 85691 ], "resumen": { "vFijos": 729098, "vNuevos": 188939, "vLima": 880393, "vProv": 43404, "vCM": 520817, "vOcup": 222885, "vEstado": 173489, "lTox": 303544, "lGas": 226977, "lInf": 158249, "lHem": 140631, "lLip": 48706, "lGlu": 6706, "lHor": 3912 }, "grandes": { "objetivo": 0, "prospectados": 0, "cerrados": 0, "clientes": [] } }, "vendedores": {} }, "2026": { "readonly": false, "empresa": { "objetivo": [ 160000, 160000, 160000, 180000, 200000, 200000, 220000, 220000, 220000, 240000, 250000, 250000 ], "real": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "resumen": {}, "grandes": { "objetivo": 16, "prospectados": 6, "cerrados": 3, "clientes": [ { "nombre": "Qualab", "monto": 8400 }, { "nombre": "ROE", "monto": 9700 }, { "nombre": "Auna", "monto": 10200 }, { "nombre": "Pulso", "monto": 13400 }, { "nombre": "Medcam", "monto": 6900 }, { "nombre": "Internacional", "monto": 11000 }, { "nombre": "Multilab", "monto": 9000 } ] } }, "vendedores": { "jonny": { "grandesObj": 8, "rows": { "objetivo": [ 30000, 30000, 30000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000 ], "real": [ 44240, 24802, 42003, 45204, 56270, 29569, 0, 16059, 29032, 76, 2794, 0 ], "vFijos": [ 41168, 23080, 39086, 42065, 52362, 27515, 0, 14944, 27016, 71, 2600, 0 ], "vNuevos": [ 3011, 1688, 2859, 3077, 3830, 2013, 0, 1093, 1976, 5, 190, 0 ], "vLima": [ 39316, 22041, 37328, 40173, 50007, 26278, 0, 14271, 25801, 67, 2483, 0 ], "vProv": [ 4863, 2727, 4617, 4969, 6186, 3251, 0, 1765, 3191, 8, 307, 0 ], "vOcup": [ 32306, 18111, 30672, 33010, 41091, 21593, 0, 11727, 21200, 56, 2040, 0 ], "vCM": [ 11873, 6656, 11273, 12132, 15102, 7936, 0, 4310, 7791, 20, 750, 0 ], "vEstado": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cFijos": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cNuevos": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cLima": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cProv": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cOcup": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cCM": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cGrandes": [ 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0 ], "lTox": [ 26313, 14752, 24982, 26886, 33468, 17587, 0, 9552, 17268, 45, 1662, 0 ], "lHor": [ 304, 170, 289, 311, 386, 203, 0, 110, 199, 1, 19, 0 ], "lGas": [ 1996, 1119, 1895, 2039, 2538, 1334, 0, 724, 1310, 3, 126, 0 ], "lInf": [ 15513, 8697, 14729, 15851, 19732, 10369, 0, 5631, 10181, 27, 980, 0 ], "lHem": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "lGlu": [ 53, 30, 50, 54, 67, 36, 0, 19, 35, 0, 3, 0 ], "lLip": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ] } }, "mafer": { "grandesObj": 8, "rows": { "objetivo": [ 30000, 30000, 30000, 30000, 50000, 50000, 70000, 70000, 70000, 90000, 100000, 100000 ], "real": [ 1634, 4110, 13301, 8031, 41242, 41234, 73981, 26899, 88364, 22826, 164647, 0 ], "vFijos": [ 1520, 3823, 12371, 7470, 38359, 38351, 68809, 25018, 82186, 21230, 153137, 0 ], "vNuevos": [ 110, 278, 899, 543, 2789, 2789, 5003, 1819, 5976, 1544, 11135, 0 ], "vLima": [ 1492, 3752, 12142, 7331, 37649, 37642, 67536, 24555, 80666, 20837, 150303, 0 ], "vProv": [ 139, 349, 1128, 681, 3499, 3498, 6276, 2282, 7497, 1937, 13969, 0 ], "vOcup": [ 807, 2029, 6566, 3965, 20360, 20356, 36523, 13279, 43623, 11269, 81282, 0 ], "vCM": [ 824, 2072, 6704, 4048, 20788, 20784, 37290, 13558, 44539, 11505, 82989, 0 ], "vEstado": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cFijos": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cNuevos": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cLima": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cProv": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cOcup": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cCM": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cGrandes": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0 ], "lTox": [ 859, 2160, 6991, 4221, 21676, 21671, 38883, 14137, 46442, 11997, 86534, 0 ], "lHor": [ 24, 59, 192, 116, 595, 595, 1067, 388, 1274, 329, 2374, 0 ], "lGas": [ 185, 465, 1506, 910, 4671, 4670, 8379, 3046, 10007, 2585, 18647, 0 ], "lInf": [ 530, 1333, 4313, 2604, 13372, 13370, 23988, 8722, 28651, 7401, 53386, 0 ], "lHem": [ 5, 13, 43, 26, 133, 133, 238, 87, 285, 74, 531, 0 ], "lGlu": [ 14, 35, 115, 69, 355, 355, 637, 231, 760, 196, 1416, 0 ], "lLip": [ 18, 44, 142, 86, 440, 440, 790, 287, 944, 244, 1758, 0 ] } }, "georgette": { "grandesObj": 12, "rows": { "objetivo": [ 100000, 100000, 100000, 100000, 100000, 100000, 100000, 100000, 100000, 100000, 100000, 100000 ], "real": [ 1139, 2725, 73385, 98547, 23131, 172020, 36038, 105746, 99746, 123208, 61562, 0 ], "vFijos": [ 744, 1780, 47940, 64378, 15111, 112376, 23543, 69081, 65161, 80489, 40217, 0 ], "vNuevos": [ 396, 949, 25548, 34307, 8053, 59886, 12546, 36814, 34725, 42893, 21432, 0 ], "vLima": [ 850, 2035, 54787, 73572, 17269, 128425, 26905, 78947, 74467, 91983, 45960, 0 ], "vProv": [ 290, 694, 18700, 25112, 5894, 43835, 9183, 26947, 25418, 31396, 15688, 0 ], "vOcup": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "vCM": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "vEstado": [ 1139, 2724, 73362, 98516, 23124, 171967, 36027, 105713, 99715, 123170, 61543, 0 ], "cFijos": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cNuevos": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cLima": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cProv": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cOcup": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cCM": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cGrandes": [ 0, 0, 3, 4, 1, 8, 2, 5, 4, 5, 3, 0 ], "lTox": [ 109, 260, 7006, 9408, 2208, 16422, 3441, 10095, 9523, 11762, 5877, 0 ], "lHor": [ 2, 4, 117, 157, 37, 273, 57, 168, 158, 196, 98, 0 ], "lGas": [ 19, 47, 1257, 1689, 396, 2948, 618, 1812, 1709, 2111, 1055, 0 ], "lInf": [ 4, 9, 245, 329, 77, 574, 120, 353, 333, 411, 206, 0 ], "lHem": [ 712, 1704, 45880, 61612, 14461, 107547, 22531, 66113, 62361, 77030, 38489, 0 ], "lGlu": [ 295, 705, 18982, 25490, 5983, 44495, 9321, 27352, 25800, 31869, 15924, 0 ], "lLip": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ] } }, "gerencia": { "grandesObj": 8, "rows": { "objetivo": [ 30000, 30000, 30000, 50000, 50000, 50000, 0, 0, 0, 0, 0, 0 ], "real": [ 41102, 42650, 39422, 46031, 71833, 74131, 33599, 39648, 96374, 92829, 11661, 0 ], "vFijos": [ 39164, 40639, 37564, 43861, 68446, 70636, 32015, 37779, 91830, 88453, 11111, 0 ], "vNuevos": [ 1813, 1881, 1738, 2030, 3168, 3269, 1482, 1748, 4250, 4094, 514, 0 ], "vLima": [ 40631, 42161, 38970, 45503, 71009, 73281, 33214, 39193, 95269, 91764, 11527, 0 ], "vProv": [ 346, 359, 332, 388, 605, 624, 283, 334, 812, 782, 98, 0 ], "vOcup": [ 1911, 1983, 1833, 2140, 3339, 3446, 1562, 1843, 4480, 4316, 542, 0 ], "vCM": [ 39066, 40537, 37469, 43751, 68275, 70459, 31935, 37684, 91600, 88231, 11083, 0 ], "vEstado": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cFijos": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cNuevos": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cLima": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cProv": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cOcup": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cCM": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ], "cGrandes": [ 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0 ], "lTox": [ 6809, 7066, 6531, 7626, 11901, 12281, 5566, 6569, 15967, 15379, 1932, 0 ], "lHor": [ 376, 391, 361, 421, 658, 679, 308, 363, 882, 850, 107, 0 ], "lGas": [ 20678, 21457, 19833, 23158, 36138, 37294, 16903, 19946, 48485, 46701, 5867, 0 ], "lInf": [ 5432, 5637, 5210, 6083, 9493, 9797, 4440, 5240, 12737, 12268, 1541, 0 ], "lHem": [ 1330, 1380, 1276, 1489, 2324, 2399, 1087, 1283, 3119, 3004, 377, 0 ], "lGlu": [ 4909, 5094, 4709, 5498, 8580, 8854, 4013, 4736, 11511, 11088, 1393, 0 ], "lLip": [ 1442, 1496, 1383, 1615, 2520, 2600, 1178, 1391, 3381, 3256, 409, 0 ] } } } }, "2027": {}};
+
+/* =================== Constantes =================== */
+const STORE = 'ci_ventas_data', THEME_KEY = 'ci_theme', YEAR_KEY = 'ci_year';
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MONTHS_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const VENDORS = [
+  {id:'jonny', name:'Jonny Garcia', short:'Jonny', ic:'●'},
+  {id:'mafer', name:'Maria Fernanda León', short:'Mafer', ic:'●'},
+  {id:'georgette', name:'Georgette Choroco', short:'Georgette', ic:'●'},
+  {id:'gerencia', name:'Gerencia', short:'Gerencia', ic:'●'},
+];
+const ROWS = [
+  {g:'Ventas (S/)'},
+  {k:'objetivo', l:'Ventas Objetivo', m:1},
+  {k:'real', l:'Ventas Reales', m:1},
+  {calc:'pct', l:'% Realización'},
+  {k:'vFijos', l:'Ventas Clientes Fijos', m:1},
+  {k:'vNuevos', l:'Ventas Clientes Nuevos', m:1},
+  {k:'vLima', l:'Ventas Lima', m:1},
+  {k:'vProv', l:'Ventas Provincia', m:1},
+  {k:'vOcup', l:'Ventas Ocupacionales', m:1},
+  {k:'vCM', l:'Ventas Centros Médicos', m:1},
+  {k:'vEstado', l:'Ventas Estado', m:1},
+  {g:'Clientes (cantidad)'},
+  {k:'cFijos', l:'Clientes Fijos'},
+  {k:'cNuevos', l:'Clientes Nuevos'},
+  {k:'cLima', l:'Clientes Lima'},
+  {k:'cProv', l:'Clientes Provincia'},
+  {k:'cOcup', l:'Clientes Ocupacionales'},
+  {k:'cCM', l:'Clientes Centros Médicos'},
+  {k:'cGrandes', l:'Cierre Clientes Grandes'},
+  {g:'Líneas de producto (S/)'},
+  {k:'lTox', l:'Ventas Toxicológicas', m:1},
+  {k:'lHor', l:'Ventas Hormonales', m:1},
+  {k:'lGas', l:'Ventas Gastrointestinales', m:1},
+  {k:'lInf', l:'Ventas Infecciosas', m:1},
+  {k:'lHem', l:'Ventas Hemoglobinómetro', m:1},
+  {k:'lGlu', l:'Ventas Glucómetro', m:1},
+  {k:'lLip', l:'Ventas LipidoCare', m:1},
+];
+const ROW_KEYS = ROWS.filter(r => r.k).map(r => r.k);
+const LINES = [['lTox','Toxicológicas'],['lHem','Hemoglobinómetro'],['lGas','Gastrointestinales'],['lInf','Infecciosas'],['lGlu','Glucómetro'],['lLip','LipidoCare'],['lHor','Hormonales']];
+const SECTORS = [['vCM','Centros Médicos'],['vOcup','Ocupacionales'],['vEstado','Estado']];
+const TIPOS = [['vFijos','Clientes fijos'],['vNuevos','Clientes nuevos']];
+const REGIONS = [['vLima','Lima'],['vProv','Provincia']];
+const VIEWS = [
+  {id:'dashboard', label:'Dashboard General', ic:'▦'},
+  {id:'consolidado', label:'Consolidado General', ic:'☰'},
+  ...VENDORS.map(v => ({id:'v-' + v.id, label: v.id === 'mafer' ? 'Maria Fernanda León (Mafer)' : v.name, ic:'👤', vendor:v.id})),
+];
+
+/* =================== Utilidades =================== */
+const $ = s => document.querySelector(s);
+const sum = a => (a || []).reduce((x, y) => x + (+y || 0), 0);
+const z12 = () => Array(12).fill(0);
+const fix12 = a => { const r = z12(); if (Array.isArray(a)) for (let i = 0; i < 12; i++) r[i] = +a[i] || 0; return r; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n, d = 0) => (+n || 0).toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: d});
+const S = n => 'S/ ' + fmt(n);
+const pctN = (a, b) => b ? a / b * 100 : null;
+const pctS = (a, b) => { const p = pctN(a, b); return p === null ? '—' : p.toFixed(1) + '%'; };
+const tone = p => p === null ? '' : p >= 100 ? 'good' : p >= 70 ? 'mid' : 'bad';
+const toneColor = p => p === null ? 'var(--obj)' : p >= 100 ? 'var(--ok)' : p >= 70 ? 'var(--warn)' : 'var(--bad)';
+const parseNum = v => { if (typeof v === 'number') return isFinite(v) ? v : 0; const s = String(v ?? '').replace(/[^\d.,\-]/g, '').replace(/,/g, ''); const n = parseFloat(s); return isFinite(n) ? n : 0; };
+function isDark() { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+function cssv(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function palette() { return [cssv('--primary'), '#14a39a', '#f0a202', '#d64550', '#8b6ae0', '#5aa83c', '#8a94a6', '#e07b39']; }
+const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }};
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2400); }
+
+/* =================== Estado y almacenamiento =================== */
+let YEARS = {};
+let curYearKey = '2026';
+let curView = 'dashboard';
+
+function emptyRows() { const r = {}; ROW_KEYS.forEach(k => r[k] = z12()); return r; }
+function normYear(y, key) {
+  y = (y && typeof y === 'object') ? JSON.parse(JSON.stringify(y)) : {};
+  y.readonly = key === '2025' ? true : !!y.readonly;
+  y.sinDetalleVendedores = !!y.sinDetalleVendedores;
+  const e = y.empresa = (y.empresa && typeof y.empresa === 'object') ? y.empresa : {};
+  e.objetivo = fix12(e.objetivo); e.real = fix12(e.real);
+  e.resumen = (e.resumen && typeof e.resumen === 'object') ? e.resumen : {};
+  e.grandes = Object.assign({objetivo: 0, prospectados: 0, cerrados: 0, clientes: []}, e.grandes || {});
+  if (!Array.isArray(e.grandes.clientes)) e.grandes.clientes = [];
+  y.vendedores = (y.vendedores && typeof y.vendedores === 'object') ? y.vendedores : {};
+  if (!y.sinDetalleVendedores) for (const v of VENDORS) {
+    const o = y.vendedores[v.id] = y.vendedores[v.id] || {};
+    o.grandesObj = +o.grandesObj || 0;
+    o.rows = o.rows || {};
+    ROW_KEYS.forEach(k => o.rows[k] = fix12(o.rows[k]));
+  }
+  return y;
+}
+function isYearMap(o) { return o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length > 0 && Object.keys(o).every(k => /^\d{4}$/.test(k)); }
+function load() {
+  let saved = null;
+  try { saved = JSON.parse(store.get(STORE)); } catch (e) { saved = null; }
+  const src = isYearMap(saved) ? saved : SEED;
+  YEARS = {};
+  const keys = new Set([...Object.keys(SEED), ...Object.keys(src)]);
+  for (const k of [...keys].sort()) YEARS[k] = normYear(src[k] !== undefined ? src[k] : SEED[k], k);
+  const y = store.get(YEAR_KEY);
+  curYearKey = YEARS[y] ? y : (YEARS['2026'] ? '2026' : Object.keys(YEARS).pop());
+  if (!isYearMap(saved)) persist(false);
+}
+function persist(show = true) {
+  try {
+    if (!store.set(STORE, JSON.stringify(YEARS))) throw new Error("el navegador no permite localStorage");
+    const t = new Date();
+    $('#saveState').textContent = 'Guardado ' + t.toLocaleTimeString('es-PE', {hour: '2-digit', minute: '2-digit'});
+    if (show) toast('Datos guardados en este navegador');
+  } catch (e) { toast('No se pudo guardar: ' + e.message); }
+}
+const cur = () => YEARS[curYearKey];
+
+/* =================== Cálculos =================== */
+function agg(Y) {
+  const hasV = !Y.sinDetalleVendedores;
+  const out = {hasV, real: z12(), objV: z12(), tot: {}, objEmp: Y.empresa.objetivo.slice()};
+  ROW_KEYS.forEach(k => out.tot[k] = 0);
+  if (hasV) {
+    for (const v of VENDORS) {
+      const r = Y.vendedores[v.id].rows;
+      for (let i = 0; i < 12; i++) { out.real[i] += r.real[i]; out.objV[i] += r.objetivo[i]; }
+      ROW_KEYS.forEach(k => out.tot[k] += sum(r[k]));
+    }
+  } else {
+    out.real = Y.empresa.real.slice();
+    Object.entries(Y.empresa.resumen).forEach(([k, v]) => out.tot[k] = +v || 0);
+    out.tot.real = sum(out.real);
+  }
+  // Objetivo empresa: el definido para la empresa; si está vacío, la suma de objetivos de vendedores.
+  out.obj = sum(out.objEmp) > 0 ? out.objEmp : out.objV;
+  return out;
+}
+function vendorStats(Y, vid) {
+  const r = Y.vendedores[vid].rows;
+  const obj = sum(r.objetivo), real = sum(r.real);
+  let best = -1, bestV = 0;
+  r.real.forEach((v, i) => { if (v > bestV) { bestV = v; best = i; } });
+  return {r, obj, real, p: pctN(real, obj), best, bestV};
+}
+// Reparte un total anual entre 12 meses conservando la forma (en céntimos, método de mayor resto).
+function distribute(total, shape, ref) {
+  let w = sum(shape) > 0 ? shape : (sum(ref) > 0 ? ref : Array(12).fill(1));
+  const s = sum(w), cents = Math.round(total * 100);
+  const raw = w.map(x => cents * x / s), fl = raw.map(Math.floor);
+  let rem = cents - sum(fl);
+  raw.map((x, i) => [x - fl[i], i]).sort((a, b) => b[0] - a[0]).slice(0, rem).forEach(([, i]) => fl[i]++);
+  return fl.map(c => c / 100);
+}
+
+/* =================== Gráficos y enlaces reactivos =================== */
+let CHARTS = [], BINDS = [];
+function resetView() { CHARTS.forEach(c => c.ch.destroy()); CHARTS = []; BINDS = []; }
+function bind(id, fn) { BINDS.push({id, fn}); }
+function runBinds() { for (const b of BINDS) { const el = document.getElementById(b.id); if (el) el.innerHTML = b.fn(); } }
+function refreshCharts() {
+  for (const c of CHARTS) {
+    const d = c.fn();
+    c.ch.data.labels = d.labels;
+    d.datasets.forEach((ds, i) => { const t = c.ch.data.datasets[i]; if (!t) return; t.data = ds.data; if (ds.backgroundColor) t.backgroundColor = ds.backgroundColor; });
+    c.ch.update('none');
+  }
+}
+function refreshAll() { runBinds(); refreshCharts(); }
+function moneyTip(axis) { return {callbacks: {label: ctx => `${ctx.dataset.label}: ${S(axis === 'x' ? ctx.parsed.x : ctx.parsed.y)}`}}; }
+function baseScales(stacked, horizontal) {
+  const money = {ticks: {callback: v => 'S/ ' + (Math.abs(v) >= 1000 ? fmt(v / 1000) + 'k' : fmt(v))}, grid: {color: cssv('--grid')}, stacked, beginAtZero: true};
+  const cat = {grid: {display: false}, stacked};
+  return horizontal ? {x: money, y: cat} : {x: cat, y: money};
+}
+function chart(id, type, fn, options = {}) {
+  const el = document.getElementById(id); if (!el) return;
+  const d = fn();
+  const ch = new Chart(el, {type, data: {labels: d.labels, datasets: d.datasets}, options: Object.assign({responsive: true, maintainAspectRatio: false, animation: {duration: 300}}, options)});
+  CHARTS.push({ch, fn});
+}
+function barObjReal(id, fn) {
+  chart(id, 'bar', () => { const {obj, real} = fn(); return {labels: MONTHS, datasets: [
+    {label: 'Objetivo', data: obj, backgroundColor: cssv('--obj'), borderRadius: 4, maxBarThickness: 28},
+    {label: 'Real', data: real, backgroundColor: cssv('--primary'), borderRadius: 4, maxBarThickness: 28},
+  ]}; }, {scales: baseScales(false), plugins: {tooltip: moneyTip('y'), legend: {position: 'top', align: 'end', labels: {boxWidth: 12, boxHeight: 12}}}});
+}
+// Donut con leyenda HTML (nombre, % y monto)
+function donut(id, title, pairsFn, hint) {
+  const html = `<div class="card"><h3>${title}</h3>${hint ? `<p class="hint">${hint}</p>` : '<p class="hint">&nbsp;</p>'}<div class="chart sm"><canvas id="${id}"></canvas></div><ul class="legend" id="${id}-lg"></ul></div>`;
+  const later = () => {
+    const pal = palette();
+    const data = () => {
+      const p = pairsFn().map((x, i) => [x[0], +x[1] || 0, pal[i % pal.length]]);
+      const nz = p.filter(x => x[1] > 0);
+      return nz.length ? nz : null;
+    };
+    chart(id, 'doughnut', () => {
+      const p = data();
+      if (!p) return {labels: ['Sin datos'], datasets: [{data: [1], backgroundColor: [cssv('--line')]}]};
+      return {labels: p.map(x => x[0]), datasets: [{data: p.map(x => x[1]), backgroundColor: p.map(x => x[2])}]};
+    }, {cutout: '62%', plugins: {legend: {display: false}, tooltip: {callbacks: {label: ctx => {
+      const p = data(); if (!p) return 'Sin datos'; const t = sum(p.map(x => x[1]));
+      return `${ctx.label}: ${S(ctx.parsed)} (${(ctx.parsed / t * 100).toFixed(1)}%)`; }}}}, datasets: {doughnut: {borderColor: cssv('--panel'), borderWidth: 2}}});
+    bind(id + '-lg', () => {
+      const p = data(); if (!p) return '<li style="color:var(--muted)">Sin datos para este año</li>';
+      const t = sum(p.map(x => x[1]));
+      return p.sort((a, b) => b[1] - a[1]).map(x => `<li><span class="dot" style="background:${x[2]}"></span><span class="nm">${esc(x[0])}</span><span class="pc">${(x[1] / t * 100).toFixed(1)}%</span><span class="am">${S(x[1])}</span></li>`).join('');
+    });
+  };
+  return {html, later};
+}
+
+/* =================== Celdas editables =================== */
+function cellHTML(path, val, money, ro, col, aria) {
+  const z = !(+val) ? ' zero' : '';
+  return `<input class="cell${z}" type="text" inputmode="decimal" data-path="${path}" data-m="${money ? 1 : 0}"${col !== undefined ? ` data-c="${col}"` : ''} value="${money ? S(val) : fmt(val, 2)}"${ro ? ' disabled' : ''} aria-label="${esc(aria || "Valor")}">`;
+}
+function resolve(path) {
+  const p = path.split('.'), Y = cur();
+  switch (p[0]) {
+    case 'v': return [Y.vendedores[p[1]].rows[p[2]], +p[3]];
+    case 'e': return [Y.empresa[p[1]], +p[2]];
+    case 'g': return [Y.empresa.grandes, p[1]];
+    case 'gc': return [Y.empresa.grandes.clientes[+p[1]], 'monto'];
+    case 'gv': return [Y.vendedores[p[1]], 'grandesObj'];
+  }
+  return null;
+}
+function getVal(path) {
+  if (path.startsWith('lv.')) { const [, v, k] = path.split('.'); return sum(cur().vendedores[v].rows[k]); }
+  const r = resolve(path); return r ? (+r[0][r[1]] || 0) : 0;
+}
+function setVal(path, n) {
+  if (cur().readonly) return;
+  if (path.startsWith('lv.')) { const [, v, k] = path.split('.'); const rows = cur().vendedores[v].rows; rows[k] = distribute(n, rows[k], rows.real); return; }
+  const r = resolve(path); if (r) r[0][r[1]] = n;
+}
+function showFormatted(el) {
+  const v = getVal(el.dataset.path);
+  el.type = 'text';
+  el.value = el.dataset.m === '1' ? S(v) : fmt(v, 2);
+  el.classList.toggle('zero', !v);
+}
+function wireCells() {
+  const main = $('#main');
+  main.addEventListener('focusin', e => {
+    const el = e.target; if (!el.matches('input.cell') || el.disabled) return;
+    const v = getVal(el.dataset.path);
+    el.type = 'number'; el.step = 'any'; el.value = v ? String(v) : '';
+    el.classList.remove('zero');
+    requestAnimationFrame(() => { try { el.select(); } catch (_) {} });
+  });
+  main.addEventListener('focusout', e => {
+    const el = e.target; if (!el.matches('input.cell') || el.disabled) return;
+    const n = parseNum(el.value);
+    if (n !== getVal(el.dataset.path)) { setVal(el.dataset.path, n); persist(false); refreshAll(); }
+    showFormatted(el);
+  });
+  main.addEventListener('keydown', e => {
+    const el = e.target; if (!el.matches('input.cell')) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const c = el.dataset.c, tbl = el.closest('table');
+      if (c !== undefined && tbl) {
+        const all = [...tbl.querySelectorAll(`input.cell[data-c="${c}"]:not(:disabled)`)];
+        const nx = all[all.indexOf(el) + (e.shiftKey ? -1 : 1)];
+        if (nx) { nx.focus(); return; }
+      }
+      el.blur();
+    } else if (e.key === 'Escape') { showFormatted(el); el.blur(); }
+  });
+  main.addEventListener('change', e => {
+    const el = e.target;
+    if (el.matches('input.tcell[data-gc]') && !cur().readonly) { cur().empresa.grandes.clientes[+el.dataset.gc].nombre = el.value; persist(false); refreshAll(); }
+  });
+  main.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const act = b.dataset.act, Y = cur();
+    if (act === 'save') persist(true);
+    if (act === 'addClient' && !Y.readonly) { Y.empresa.grandes.clientes.push({nombre: 'Nuevo cliente', monto: 0}); persist(false); render(); }
+    if (act === 'delClient' && !Y.readonly) { Y.empresa.grandes.clientes.splice(+b.dataset.i, 1); persist(false); render(); }
+  });
+}
+
+/* =================== Vistas =================== */
+function head(title, sub, extra = '') {
+  const ro = cur().readonly;
+  return `<div class="view-head"><div><h2>${title}</h2><p>${sub}</p></div><div class="h-actions">${extra}<button class="primary" data-act="save" ${ro ? 'disabled title="Año de solo lectura"' : ''}>Guardar</button></div></div>`;
+}
+function kpi(label, value, sub = '', barP) {
+  const bar = barP !== undefined ? `<div class="bar"><i style="width:${Math.min(100, barP || 0)}%;background:${toneColor(barP)}"></i></div>` : '';
+  return `<div class="kpi"><div class="lb">${label}</div><div class="vl">${value}</div>${sub ? `<div class="sb">${sub}</div>` : ''}${bar}</div>`;
+}
+function monthsWithData(real) { let last = -1; real.forEach((v, i) => { if (v > 0) last = i; }); return last; }
+
+function viewDashboard() {
+  const Y = cur(), ro = Y.readonly;
+  const tipo = donut('d-tipo', 'Tipo de cliente', () => TIPOS.map(([k, l]) => [l, agg(cur()).tot[k]]));
+  const lineas = donut('d-lin', 'Línea de producto', () => LINES.map(([k, l]) => [l, agg(cur()).tot[k]]));
+  const sector = donut('d-sec', 'Sector', () => SECTORS.map(([k, l]) => [l, agg(cur()).tot[k]]));
+  const region = donut('d-reg', 'Región', () => REGIONS.map(([k, l]) => [l, agg(cur()).tot[k]]));
+  const g = Y.empresa.grandes;
+  const clientRows = g.clientes.map((c, i) => `<tr><td>${ro ? esc(c.nombre) : `<input class="tcell" data-gc="${i}" value="${esc(c.nombre)}">`}</td><td>${cellHTML('gc.' + i, c.monto, 1, ro)}</td>${ro ? '' : `<td style="width:30px"><button class="ghost" data-act="delClient" data-i="${i}" title="Quitar">✕</button></td>`}</tr>`).join('');
+  const vendorGrandes = agg(Y).hasV ? `<h3 style="margin-top:18px">Cierres por vendedor</h3><p class="hint">Objetivo editable · cierres = suma de la fila "Cierre Clientes Grandes" de cada vendedor (incluye ventas públicas).</p>
+    <table class="mini"><thead><tr><th>Vendedor</th><th>Objetivo</th><th>Cerrados</th><th style="width:35%">Avance</th></tr></thead><tbody>
+    ${VENDORS.map(v => `<tr><td>${v.short}</td><td>${cellHTML('gv.' + v.id, Y.vendedores[v.id].grandesObj, 0, ro)}</td><td id="gvr-${v.id}"></td><td id="gvp-${v.id}"></td></tr>`).join('')}</tbody></table>` : '';
+
+  $('#main').innerHTML = head('Dashboard General', `Resumen de la empresa · ${curYearKey}`) + `
+    <div class="kpis" id="k-dash"></div>
+    <div class="card"><h3>Objetivo vs Real mensual</h3><p class="hint">Empresa total, 12 meses</p><div class="chart"><canvas id="c-dash-bar"></canvas></div></div>
+    <div class="grid4">${lineas.html}${sector.html}${region.html}${tipo.html}</div>
+    <div class="grid2">
+      <div class="card"><h3>Semáforo de Clientes Grandes</h3><p class="hint">Objetivo de clientes grandes de la empresa y su avance</p>
+        <div class="sem"><div class="light" id="sem-light"></div>
+          <div class="stats">
+            <div><small>Objetivo</small>${cellHTML('g.objetivo', g.objetivo, 0, ro)}</div>
+            <div><small>Prospectados</small>${cellHTML('g.prospectados', g.prospectados, 0, ro)}</div>
+            <div><small>Cerrados</small>${cellHTML('g.cerrados', g.cerrados, 0, ro)}</div>
+          </div></div>
+        <div id="sem-prog"></div>
+        <table class="mini"><thead><tr><th>Cliente actual</th><th>Facturación mensual prom.</th>${ro ? '' : '<th></th>'}</tr></thead>
+          <tbody>${clientRows || `<tr><td colspan="3" style="color:var(--muted)">Sin clientes grandes registrados</td></tr>`}</tbody>
+          <tfoot><tr><th>Total mensual</th><th id="gc-tot"></th>${ro ? '' : '<th></th>'}</tr></tfoot></table>
+        ${ro ? '' : '<button data-act="addClient" style="margin-top:8px">+ Agregar cliente</button>'}
+        ${vendorGrandes}
+      </div>
+      <div class="card"><h3>Comparativa interanual</h3><p class="hint">Ventas reales por mes de cada año</p><div class="chart" style="height:380px"><canvas id="c-yoy"></canvas></div></div>
+    </div>`;
+
+  bind('k-dash', () => {
+    const a = agg(cur()), obj = sum(a.obj), real = sum(a.real), p = pctN(real, obj), gap = obj - real;
+    const last = monthsWithData(a.real);
+    const objYtd = last >= 0 ? sum(a.obj.slice(0, last + 1)) : 0;
+    const range = last >= 0 ? `Ene–${MONTHS[last]}` : 'Sin ventas registradas';
+    return kpi('Objetivo anual', S(obj), sum(a.objEmp) > 0 ? 'Meta de la empresa' : 'Suma de objetivos de vendedores')
+      + kpi('Real acumulado', S(real), range)
+      + kpi('% de realización', `<span class="${tone(p)}">${pctS(real, obj)}</span>`, last >= 0 ? `vs objetivo a ${MONTHS[last]}: ${pctS(real, objYtd)}` : '', p ?? 0)
+      + kpi('Brecha (S/)', gap > 0 ? `<span class="bad">${S(gap)}</span>` : `<span class="good">+${S(-gap)}</span>`, gap > 0 ? 'Falta para llegar al objetivo anual' : 'Objetivo anual superado');
+  });
+  barObjReal('c-dash-bar', () => { const a = agg(cur()); return {obj: a.obj, real: a.real}; });
+  [lineas, sector, region, tipo].forEach(d => d.later());
+  bind('sem-light', () => { const p = pctN(cur().empresa.grandes.cerrados, cur().empresa.grandes.objetivo) ?? 0;
+    return `<span class="r ${p < 34 ? 'on' : ''}"></span><span class="y ${p >= 34 && p < 67 ? 'on' : ''}"></span><span class="g ${p >= 67 ? 'on' : ''}"></span>`; });
+  bind('sem-prog', () => { const g = cur().empresa.grandes, o = g.objetivo || 0;
+    const pc = o ? Math.min(100, g.cerrados / o * 100) : 0, pp = o ? Math.min(100, (g.cerrados + g.prospectados) / o * 100) : 0;
+    return `<div class="prog"><i class="p" style="width:${pp}%"></i><i style="width:${pc}%;background:${toneColor(pc >= 67 ? 100 : pc >= 34 ? 80 : 10)}"></i></div>
+      <div class="sb" style="font-size:12px;color:var(--muted);margin-top:5px">${fmt(g.cerrados)} de ${fmt(o)} cerrados (${o ? pc.toFixed(0) : 0}%) · ${fmt(g.prospectados)} en prospección · faltan ${fmt(Math.max(0, o - g.cerrados - g.prospectados))} por prospectar</div>`; });
+  bind('gc-tot', () => S(sum(cur().empresa.grandes.clientes.map(c => c.monto))) + ' <span style="color:var(--muted);font-weight:400">· ' + S(sum(cur().empresa.grandes.clientes.map(c => c.monto)) * 12) + '/año</span>');
+  if (agg(Y).hasV) VENDORS.forEach(v => {
+    bind('gvr-' + v.id, () => fmt(sum(cur().vendedores[v.id].rows.cGrandes)));
+    bind('gvp-' + v.id, () => { const o = cur().vendedores[v.id].grandesObj, r = sum(cur().vendedores[v.id].rows.cGrandes), p = pctN(r, o);
+      return `<div style="display:flex;align-items:center;gap:6px"><div class="prog" style="flex:1;height:8px"><i style="width:${Math.min(100, p || 0)}%;background:${toneColor(p)}"></i></div><span style="width:46px">${p === null ? '—' : p.toFixed(0) + '%'}</span></div>`; });
+  });
+  chart('c-yoy', 'line', () => {
+    const keys = Object.keys(YEARS).sort(), pal = ['#8a94a6', cssv('--primary'), '#14a39a', '#f0a202', '#d64550', '#8b6ae0'];
+    return {labels: MONTHS, datasets: keys.map((k, i) => {
+      const a = agg(YEARS[k]), last = monthsWithData(a.real);
+      return {label: 'Real ' + k, data: a.real.map((v, j) => j <= last ? v : null), borderColor: pal[i % pal.length], backgroundColor: pal[i % pal.length],
+        borderWidth: k === curYearKey ? 3 : 2, pointRadius: 3, tension: .25, spanGaps: false};
+    })};
+  }, {scales: baseScales(false), plugins: {tooltip: {mode: 'index', intersect: false, callbacks: {label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y === null ? '—' : S(ctx.parsed.y)}`}}, legend: {position: 'top', align: 'end', labels: {boxWidth: 12, boxHeight: 12}}}, interaction: {mode: 'index', intersect: false}});
+}
+
+function viewConsolidado() {
+  const Y = cur(), ro = Y.readonly, a0 = agg(Y);
+  const mh = MONTHS.map(m => `<th>${m}</th>`).join('');
+  if (!a0.hasV) {
+    $('#main').innerHTML = head('Consolidado General', `Empresa · ${curYearKey}`) + `
+      <div class="notice"><b>${curYearKey}</b> solo tiene datos consolidados de la empresa (sin detalle por vendedor).</div>
+      <div class="card"><h3>Resumen mensual de la empresa</h3><div class="tbl-wrap"><table class="grid"><thead><tr><th class="lbl">Concepto</th>${mh}<th>Total</th><th>% vs Objetivo</th></tr></thead>
+      <tbody><tr><td class="lbl">Real</td>${Y.empresa.real.map((v, i) => `<td>${cellHTML(`e.real.${i}`, v, 1, ro, i)}</td>`).join('')}<td class="tot" id="ce-rt"></td><td class="tot" id="ce-rp"></td></tr>
+      <tr><td class="lbl">Objetivo</td>${Y.empresa.objetivo.map((v, i) => `<td>${cellHTML(`e.objetivo.${i}`, v, 1, ro, i, `Objetivo empresa ${MONTHS[i]}`)}</td>`).join('')}<td class="tot" id="ce-ot"></td><td class="tot"></td></tr></tbody></table></div></div>
+      <div class="card"><h3>Líneas de producto (empresa)</h3><div class="tbl-wrap"><table class="grid"><thead><tr><th class="lbl">Línea</th><th>Total</th><th>% del total</th></tr></thead><tbody>
+      ${LINES.map(([k, l]) => `<tr><td class="lbl">${l}</td><td class="num">${S(a0.tot[k] || 0)}</td><td class="num">${pctS(a0.tot[k] || 0, sum(LINES.map(x => a0.tot[x[0]] || 0)))}</td></tr>`).join('')}</tbody></table></div></div>`;
+    bind('ce-rt', () => S(sum(cur().empresa.real))); bind('ce-ot', () => S(sum(cur().empresa.objetivo)));
+    bind('ce-rp', () => { const r = sum(cur().empresa.real), o = sum(cur().empresa.objetivo); return `<span class="${tone(pctN(r, o))}">${pctS(r, o)}</span>`; });
+    return;
+  }
+  $('#main').innerHTML = head('Consolidado General', `Los 4 vendedores y la empresa · ${curYearKey}`) + `
+    <div class="kpis" id="k-cons"></div>
+    <div class="card"><h3>Ventas reales por vendedor</h3><p class="hint">Se editan en la vista de cada vendedor. El objetivo de la empresa se edita aquí.</p>
+      <div class="tbl-wrap"><table class="grid"><thead><tr><th class="lbl">Vendedor</th>${mh}<th>Total</th><th>% vs Objetivo</th></tr></thead>
+        <tbody id="cons-body"></tbody>
+        <tbody><tr><td class="lbl">Objetivo empresa (editable)</td>${Y.empresa.objetivo.map((v, i) => `<td>${cellHTML(`e.objetivo.${i}`, v, 1, ro, i, `Objetivo empresa ${MONTHS[i]}`)}</td>`).join('')}<td class="tot" id="cons-oe"></td><td class="tot"></td></tr></tbody>
+        <tbody id="cons-foot"></tbody></table></div></div>
+    <div class="card"><h3>Ventas por vendedor, mes a mes</h3><p class="hint">Barras apiladas · la línea es el objetivo de la empresa</p><div class="chart" style="height:340px"><canvas id="c-stack"></canvas></div></div>
+    <div class="card"><h3>Breakdown por línea de producto</h3><p class="hint">Totales anuales por vendedor. Al editar una celda, el nuevo total se reparte en los meses del vendedor manteniendo su distribución.</p>
+        <div class="tbl-wrap"><table class="grid"><thead><tr><th class="lbl">Línea</th>${VENDORS.map(v => `<th>${v.short}</th>`).join('')}<th>Total</th><th>%</th></tr></thead><tbody>
+        ${LINES.map(([k, l]) => `<tr><td class="lbl">${l}</td>${VENDORS.map((v, j) => `<td>${cellHTML(`lv.${v.id}.${k}`, sum(Y.vendedores[v.id].rows[k]), 1, ro, j, `${l} ${v.short}`)}</td>`).join('')}<td class="tot" id="lt-${k}"></td><td class="tot" id="lp-${k}"></td></tr>`).join('')}
+        </tbody><tbody id="lines-foot"></tbody></table></div></div>
+    <div class="card"><h3>Líneas de producto (empresa)</h3><p class="hint">Total anual por línea, apilado por vendedor</p><div class="chart" style="height:340px"><canvas id="c-lines"></canvas></div></div>`;
+
+  bind('k-cons', () => {
+    const a = agg(cur()), real = sum(a.real), objV = sum(a.objV), obj = sum(a.obj);
+    return kpi('Real empresa', S(real)) + kpi('Objetivo empresa', S(obj), `${pctS(real, obj)} realizado`, pctN(real, obj) ?? 0)
+      + kpi('Objetivos vendedores (suma)', S(objV), `${pctS(real, objV)} realizado`, pctN(real, objV) ?? 0)
+      + kpi('Mejor vendedor', (() => { const b = VENDORS.map(v => [v.short, sum(cur().vendedores[v.id].rows.real)]).sort((x, y) => y[1] - x[1])[0]; return b[1] ? b[0] : '—'; })(),
+        (() => { const b = VENDORS.map(v => sum(cur().vendedores[v.id].rows.real)).sort((x, y) => y - x)[0]; return b ? S(b) : ''; })());
+  });
+  bind('cons-body', () => VENDORS.map(v => { const s = vendorStats(cur(), v.id);
+    return `<tr><td class="lbl">${v.name}</td>${s.r.real.map(x => `<td class="num">${fmt(x)}</td>`).join('')}<td class="tot">${S(s.real)}</td><td class="tot"><span class="${tone(s.p)}">${pctS(s.real, s.obj)}</span></td></tr>`; }).join(''));
+  bind('cons-oe', () => S(sum(cur().empresa.objetivo)));
+  bind('cons-foot', () => { const a = agg(cur()), real = sum(a.real);
+    return `<tr class="sum"><td class="lbl">Total real</td>${a.real.map(x => `<td class="num">${fmt(x)}</td>`).join('')}<td class="tot">${S(real)}</td><td class="tot"><span class="${tone(pctN(real, sum(a.obj)))}">${pctS(real, sum(a.obj))}</span></td></tr>
+      <tr class="calc"><td class="lbl">Objetivo vendedores (suma)</td>${a.objV.map(x => `<td class="num">${fmt(x)}</td>`).join('')}<td class="tot">${S(sum(a.objV))}</td><td class="tot">${pctS(real, sum(a.objV))}</td></tr>
+      <tr class="calc"><td class="lbl">% realización mensual</td>${a.real.map((x, i) => `<td class="num"><span class="${tone(pctN(x, a.obj[i]))}">${pctS(x, a.obj[i])}</span></td>`).join('')}<td class="tot"></td><td class="tot"></td></tr>`; });
+  LINES.forEach(([k]) => {
+    bind('lt-' + k, () => S(agg(cur()).tot[k]));
+    bind('lp-' + k, () => { const a = agg(cur()); return pctS(a.tot[k], sum(LINES.map(x => a.tot[x[0]]))); });
+  });
+  bind('lines-foot', () => `<tr class="sum"><td class="lbl">Total</td>${VENDORS.map(v => `<td class="num">${S(sum(LINES.map(([k]) => sum(cur().vendedores[v.id].rows[k]))))}</td>`).join('')}<td class="tot">${S(sum(LINES.map(([k]) => agg(cur()).tot[k])))}</td><td class="tot">100%</td></tr>`);
+  const pal = palette();
+  chart('c-stack', 'bar', () => {
+    const a = agg(cur());
+    return {labels: MONTHS, datasets: [
+      {type: 'line', label: 'Objetivo empresa', data: a.obj, borderColor: cssv('--muted'), backgroundColor: cssv('--muted'), borderDash: [5, 4], pointRadius: 2, borderWidth: 2, order: 0, stack: 'obj'},
+      ...VENDORS.map((v, i) => ({label: v.short, data: cur().vendedores[v.id].rows.real, backgroundColor: pal[i], stack: 'r', order: 1, maxBarThickness: 40}))]};
+  }, {scales: baseScales(true), plugins: {tooltip: {mode: 'index', intersect: false, callbacks: {label: ctx => `${ctx.dataset.label}: ${S(ctx.parsed.y)}`}}, legend: {position: 'top', align: 'end', labels: {boxWidth: 12, boxHeight: 12}}}});
+  chart('c-lines', 'bar', () => ({labels: LINES.map(x => x[1]), datasets: VENDORS.map((v, i) => ({label: v.short, data: LINES.map(([k]) => sum(cur().vendedores[v.id].rows[k])), backgroundColor: pal[i], maxBarThickness: 26}))}),
+    {indexAxis: 'y', scales: baseScales(true, true), plugins: {tooltip: moneyTip('x'), legend: {position: 'top', align: 'end', labels: {boxWidth: 12, boxHeight: 12}}}});
+}
+
+function viewVendor(vid) {
+  const Y = cur(), ro = Y.readonly, V = VENDORS.find(v => v.id === vid);
+  const title = vid === 'mafer' ? 'Maria Fernanda León (Mafer)' : V.name;
+  if (Y.sinDetalleVendedores) {
+    $('#main').innerHTML = head(title, `Vendedor · ${curYearKey}`) + `<div class="notice"><b>${curYearKey}</b> no tiene detalle por vendedor: solo existen datos consolidados de la empresa (ver Dashboard y Consolidado). Podés cargar el detalle importando un Excel con las hojas "Reporte …".</div>`;
+    return;
+  }
+  const rows = Y.vendedores[vid].rows;
+  const body = ROWS.map(r => {
+    if (r.g) return `<tr class="grp"><td class="lbl">${r.g}</td><td colspan="13"></td></tr>`;
+    if (r.calc) return `<tr class="calc"><td class="lbl">${r.l}</td>${MONTHS.map((_, i) => `<td class="num" id="pc-${i}"></td>`).join('')}<td class="tot" id="pc-t"></td></tr>`;
+    return `<tr><td class="lbl">${r.l}</td>${rows[r.k].map((v, i) => `<td>${cellHTML(`v.${vid}.${r.k}.${i}`, v, r.m, ro, i, `${r.l} ${MONTHS[i]}`)}</td>`).join('')}<td class="tot" id="t-${r.k}"></td></tr>`;
+  }).join('');
+  const dl = donut('dv-lin', 'Mix de líneas de producto', () => LINES.map(([k, l]) => [l, sum(cur().vendedores[vid].rows[k])]), 'Anual');
+  const dt = donut('dv-tipo', 'Tipo de cliente', () => TIPOS.map(([k, l]) => [l, sum(cur().vendedores[vid].rows[k])]), 'Fijos vs nuevos');
+  const dr = donut('dv-reg', 'Región', () => REGIONS.map(([k, l]) => [l, sum(cur().vendedores[vid].rows[k])]), 'Lima vs provincia');
+  const ds = donut('dv-sec', 'Sector', () => SECTORS.map(([k, l]) => [l, sum(cur().vendedores[vid].rows[k])]), 'Centros médicos / ocupacionales / Estado');
+
+  $('#main').innerHTML = head(title, `Vendedor · ${curYearKey}`) + `
+    <div class="kpis" id="k-v"></div>
+    <div class="card"><h3>Tabla mensual</h3><p class="hint">${ro ? 'Año de solo lectura.' : 'Hacé clic en una celda para editar. Enter baja a la fila siguiente; al salir de la celda se recalcula todo y se guarda automáticamente.'}</p>
+      <div class="tbl-wrap"><table class="grid"><thead><tr><th class="lbl">Concepto</th>${MONTHS.map(m => `<th>${m}</th>`).join('')}<th>Total</th></tr></thead><tbody>${body}</tbody></table></div>
+      <div id="v-check" style="font-size:12px;color:var(--muted);margin-top:8px"></div></div>
+    <div class="card"><h3>Objetivo vs Real mensual</h3><div class="chart"><canvas id="c-v-bar"></canvas></div></div>
+    <div class="grid4">${dl.html}${dt.html}${dr.html}${ds.html}</div>`;
+
+  bind('k-v', () => {
+    const s = vendorStats(cur(), vid), r = s.r;
+    const maxC = k => Math.max(...r[k]);
+    return kpi('Objetivo anual', S(s.obj)) + kpi('Real acumulado', S(s.real))
+      + kpi('% realización', `<span class="${tone(s.p)}">${pctS(s.real, s.obj)}</span>`, '', s.p ?? 0)
+      + kpi('Mejor mes', s.best >= 0 ? MONTHS_FULL[s.best] : '—', s.best >= 0 ? S(s.bestV) : '')
+      + kpi('Clientes fijos', S(sum(r.vFijos)), `${fmt(maxC('cFijos'))} clientes (máx. mensual)`)
+      + kpi('Clientes nuevos', S(sum(r.vNuevos)), `${fmt(maxC('cNuevos'))} clientes (máx. mensual)`);
+  });
+  ROW_KEYS.forEach(k => bind('t-' + k, () => { const row = ROWS.find(x => x.k === k); const t = sum(cur().vendedores[vid].rows[k]); return row.m ? S(t) : fmt(t, 2); }));
+  MONTHS.forEach((_, i) => bind('pc-' + i, () => { const r = cur().vendedores[vid].rows; const p = pctN(r.real[i], r.objetivo[i]); return `<span class="${tone(p)}">${pctS(r.real[i], r.objetivo[i])}</span>`; }));
+  bind('pc-t', () => { const s = vendorStats(cur(), vid); return `<span class="${tone(s.p)}">${pctS(s.real, s.obj)}</span>`; });
+  bind('v-check', () => {
+    const r = cur().vendedores[vid].rows, real = sum(r.real);
+    const chk = [['Fijos + Nuevos', sum(r.vFijos) + sum(r.vNuevos)], ['Lima + Provincia', sum(r.vLima) + sum(r.vProv)], ['Suma de líneas', sum(LINES.map(([k]) => sum(r[k])))]];
+    return 'Control vs Ventas Reales (' + S(real) + '): ' + chk.map(([l, v]) => { const d = v - real; return `${l} ${S(v)} <span class="${Math.abs(d) <= Math.max(50, real * .01) ? 'good' : 'mid'}">(${d >= 0 ? '+' : '−'}${S(Math.abs(d))})</span>`; }).join(' · ');
+  });
+  barObjReal('c-v-bar', () => { const r = cur().vendedores[vid].rows; return {obj: r.objetivo, real: r.real}; });
+  [dl, dt, dr, ds].forEach(d => d.later());
+}
+
+/* =================== Navegación y render =================== */
+function renderChrome() {
+  $('#yearTabs').innerHTML = Object.keys(YEARS).sort().map(k => `<button data-year="${k}" class="${k === curYearKey ? 'on' : ''}">${k}</button>`).join('') + '<button class="add" data-year="+" title="Agregar un año">+ Año</button>';
+  $('#nav').innerHTML = VIEWS.map((v, i) => (i === 2 ? '<div class="sep">Vendedores</div>' : '') + `<a href="#${v.id}" class="${v.id === curView ? 'on' : ''}"><span class="ic">${v.vendor ? '◉' : v.ic}</span>${v.label}</a>`).join('');
+  $('#hYear').textContent = 'Año ' + curYearKey;
+  $('#hRO').hidden = !cur().readonly;
+}
+function render() {
+  resetView();
+  Chart.defaults.color = cssv('--muted');
+  Chart.defaults.borderColor = cssv('--grid');
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  renderChrome();
+  if (curView === 'dashboard') viewDashboard();
+  else if (curView === 'consolidado') viewConsolidado();
+  else viewVendor(curView.slice(2));
+  runBinds();
+}
+function route() {
+  const h = location.hash.slice(1);
+  curView = VIEWS.some(v => v.id === h) ? h : 'dashboard';
+  $('#sidebar').classList.remove('open');
+  render();
+  window.scrollTo(0, 0);
+}
+
+/* =================== Modal =================== */
+function confirmModal(title, bodyHTML, okLabel = 'Confirmar') {
+  return new Promise(res => {
+    const m = $('#modal');
+    $('#mTitle').textContent = title; $('#mBody').innerHTML = bodyHTML; $('#mOk').textContent = okLabel;
+    m.hidden = false; $('#mOk').focus();
+    const done = v => { m.hidden = true; $('#mOk').onclick = $('#mCancel').onclick = null; document.removeEventListener('keydown', key); res(v); };
+    const key = e => { if (e.key === 'Escape') done(false); };
+    document.addEventListener('keydown', key);
+    $('#mOk').onclick = () => done(true); $('#mCancel').onclick = () => done(false);
+  });
+}
+
+/* =================== Exportar / importar JSON =================== */
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(YEARS, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ci_ventas_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Backup descargado');
+}
+async function importJSONFile(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (e) { toast('El archivo no es un JSON válido'); return; }
+  if (data && data.years && isYearMap(data.years)) data = data.years;
+  if (!isYearMap(data)) { toast('Formato no reconocido: se esperaba { "2025": {...}, "2026": {...} }'); return; }
+  const lines = Object.keys(data).sort().map(k => { const y = normYear(data[k], k), a = agg(y);
+    return `<li><b>${k}</b>: real ${S(sum(a.real))} · objetivo ${S(sum(a.obj))}${y.sinDetalleVendedores ? ' · solo empresa' : ''}</li>`; }).join('');
+  const ok = await confirmModal('Importar backup JSON', `<p>Archivo: <b>${esc(file.name)}</b></p><ul>${lines}</ul><p class="warn">Los años incluidos en el archivo reemplazarán por completo los datos actuales de esos años en este navegador.</p>`, 'Restaurar datos');
+  if (!ok) return;
+  for (const k of Object.keys(data)) YEARS[k] = normYear(data[k], k);
+  if (!YEARS[curYearKey]) curYearKey = Object.keys(YEARS).sort().pop();
+  persist(false); render(); toast('Datos restaurados');
+}
+
+/* =================== Importar Excel =================== */
+const normTxt = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const MONTH_RX = [/^ENE/, /^FEB/, /^MAR/, /^ABR/, /^MAY/, /^JUN/, /^JUL/, /^AGO/, /^SE[PT]/, /^OCT/, /^NOV/, /^DIC/];
+function monthIdx(c) { if (typeof c !== 'string') return -1; const s = normTxt(c); if (!s || s.length > 14) return -1; return MONTH_RX.findIndex(r => r.test(s)); }
+function matchKey(label) {
+  const s = normTxt(label); if (!s) return null;
+  const has = w => s.includes(w);
+  if (has('%') || has('PORCENT') || has('REALIZACION')) return null;
+  const venta = has('VENTA') || has('S/') || has('MONTO') || has('FACTUR') || has('SOLES');
+  if (has('GRANDE')) return 'cGrandes';
+  for (const [w, k] of [['TOXIC', 'lTox'], ['HORMON', 'lHor'], ['GASTRO', 'lGas'], ['INFECC', 'lInf'], ['HEMOGLOB', 'lHem'], ['GLUCOM', 'lGlu'], ['LIPIDO', 'lLip']]) if (has(w)) return k;
+  for (const [w, k] of [['FIJO', 'Fijos'], ['NUEVO', 'Nuevos'], ['LIMA', 'Lima'], ['PROVINCIA', 'Prov'], ['OCUPACIONAL', 'Ocup'], ['CENTRO', 'CM'], ['ESTADO', 'Estado']]) if (has(w)) {
+    const key = (venta || !(has('CLIENTE') || has('CANT') || has('NRO') || has('N°') || has('NUMERO'))) ? 'v' + k : 'c' + k;
+    return ROW_KEYS.includes(key) ? key : null;
+  }
+  if (has('OBJETIVO') || has('META')) return 'objetivo';
+  if (has('REAL') || venta) return 'real';
+  return null;
+}
+function vendorOf(name) { const s = normTxt(name);
+  if (s.includes('JONNY') || s.includes('JHONNY') || s.includes('JOHNNY')) return 'jonny';
+  if (s.includes('MAFER') || s.includes('FERNANDA')) return 'mafer';
+  if (s.includes('GEORGETTE') || s.includes('CHOROCO')) return 'georgette';
+  if (s.includes('GERENCIA')) return 'gerencia';
+  return null; }
+// Lee una hoja: detecta la fila de meses (Ene..Dic) y mapea cada fila por su etiqueta.
+function parseSheet(ws) {
+  const aoa = XLSX.utils.sheet_to_json(ws, {header: 1, raw: true, defval: null, blankrows: false});
+  let cols = null; const found = {}, unknown = [], vendorRows = {};
+  for (const row of aoa) {
+    if (!row) continue;
+    const mi = row.map(monthIdx);
+    if (mi.filter(x => x >= 0).length >= 6) { cols = Array(12).fill(-1); mi.forEach((m, c) => { if (m >= 0 && cols[m] < 0) cols[m] = c; }); continue; }
+    const firstNum = cols ? Math.min(...cols.filter(c => c >= 0)) : row.length;
+    let labelIdx = -1;
+    for (let c = 0; c < Math.min(firstNum, row.length); c++) if (typeof row[c] === 'string' && row[c].trim() && !/^[\d\s.,S\/%-]+$/.test(row[c])) { labelIdx = c; break; }
+    if (labelIdx < 0) continue;
+    const label = row[labelIdx];
+    let vals;
+    if (cols) vals = cols.map(c => c >= 0 ? parseNum(row[c]) : 0);
+    else { vals = []; for (let c = labelIdx + 1; c < row.length && vals.length < 12; c++) if (row[c] !== null && row[c] !== '' && !isNaN(parseNum(row[c])) && /\d/.test(String(row[c]))) vals.push(parseNum(row[c])); while (vals.length < 12) vals.push(0); }
+    if (!vals.some(v => v)) { continue; }
+    const vid = vendorOf(label);
+    if (vid) { const k = (normTxt(label).includes('OBJETIVO') || normTxt(label).includes('META')) ? 'objetivo' : 'real'; vendorRows[vid] = vendorRows[vid] || {}; if (!vendorRows[vid][k]) vendorRows[vid][k] = vals; continue; }
+    const key = matchKey(label);
+    if (key && !found[key]) found[key] = vals;
+    else if (!key && unknown.length < 8) unknown.push(String(label).trim());
+  }
+  return {found, unknown, vendorRows, header: !!cols};
+}
+async function importExcelFile(file) {
+  if (typeof XLSX === 'undefined') { toast('No se pudo cargar SheetJS (revisá la conexión a internet)'); return; }
+  let wb;
+  try { wb = XLSX.read(await file.arrayBuffer(), {type: 'array'}); } catch (e) { toast('No se pudo leer el Excel: ' + e.message); return; }
+  const res = {vend: {}, cons: null, ignored: []};
+  for (const name of wb.SheetNames) {
+    const n = normTxt(name);
+    if (n.includes('CONSOLIDAD')) res.cons = {name, ...parseSheet(wb.Sheets[name])};
+    else if (n.includes('REPORTE') && vendorOf(n)) res.vend[vendorOf(n)] = {name, ...parseSheet(wb.Sheets[name])};
+    else res.ignored.push(name);
+  }
+  const nV = Object.keys(res.vend).length;
+  if (!nV && !res.cons) { toast('No se encontraron hojas "Consolidad General" ni "Reporte …" en el archivo'); return; }
+  const li = [];
+  for (const v of VENDORS) { const s = res.vend[v.id]; if (!s) continue;
+    const f = s.found, keys = Object.keys(f);
+    li.push(`<li><b>${esc(s.name)}</b> → ${v.name}: ${keys.length} filas reconocidas · real ${S(sum(f.real))} · objetivo ${S(sum(f.objetivo))}${s.header ? '' : ' <i>(sin fila de meses: se tomaron los primeros 12 valores)</i>'}${s.unknown.length ? `<br><small style="color:var(--muted)">No reconocidas: ${s.unknown.map(esc).join(', ')}</small>` : ''}</li>`); }
+  if (res.cons) { const c = res.cons, vr = Object.keys(c.vendorRows);
+    li.push(`<li><b>${esc(c.name)}</b> → empresa: objetivo ${S(sum(c.found.objetivo))}${c.found.real ? ' · real ' + S(sum(c.found.real)) : ''}${vr.length ? ' · filas de vendedores: ' + vr.join(', ') : ''}</li>`); }
+  const ro = cur().readonly;
+  const ok = await confirmModal(`Importar Excel en ${curYearKey}`, `<p>Archivo: <b>${esc(file.name)}</b></p><ul>${li.join('')}</ul>${res.ignored.length ? `<p style="font-size:12px;color:var(--muted)">Hojas ignoradas: ${res.ignored.map(esc).join(', ')}</p>` : ''}
+    <p class="warn">Se sobrescribirán en el año <b>${curYearKey}</b> las filas reconocidas (el resto de los datos se conserva).${ro ? ' Este año es de solo lectura en pantalla, pero la importación sí lo actualizará.' : ''}</p>`, 'Importar y sobrescribir');
+  if (!ok) return;
+  const Y = cur();
+  if (nV && Y.sinDetalleVendedores) { Y.sinDetalleVendedores = false; YEARS[curYearKey] = normYear(Y, curYearKey); }
+  const Z = cur();
+  for (const [vid, s] of Object.entries(res.vend)) Object.entries(s.found).forEach(([k, vals]) => { Z.vendedores[vid].rows[k] = fix12(vals); });
+  if (res.cons) {
+    const c = res.cons;
+    if (c.found.objetivo) Z.empresa.objetivo = fix12(c.found.objetivo);
+    if (!Z.sinDetalleVendedores) {
+      for (const [vid, r] of Object.entries(c.vendorRows)) if (!res.vend[vid]) { if (r.real) Z.vendedores[vid].rows.real = fix12(r.real); if (r.objetivo) Z.vendedores[vid].rows.objetivo = fix12(r.objetivo); }
+    } else {
+      if (c.found.real) Z.empresa.real = fix12(c.found.real);
+      Object.entries(c.found).forEach(([k, vals]) => { if (k !== 'real' && k !== 'objetivo') Z.empresa.resumen[k] = sum(vals); });
+    }
+  }
+  persist(false); render(); toast('Excel importado en ' + curYearKey);
+}
+
+/* =================== Inicio =================== */
+function applyTheme() { const t = store.get(THEME_KEY); if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
+async function addYear() {
+  const next = String(Math.max(...Object.keys(YEARS).map(Number)) + 1);
+  if (!await confirmModal('Agregar año', `<p>Se creará el año <b>${next}</b> vacío, con la estructura de los 4 vendedores lista para cargar datos.</p>`, 'Crear ' + next)) return;
+  YEARS[next] = normYear({}, next); curYearKey = next; store.set(YEAR_KEY, next); persist(false); render();
+}
+function init() {
+  applyTheme();
+  load();
+  wireCells();
+  $('#yearTabs').addEventListener('click', e => { const b = e.target.closest('button[data-year]'); if (!b) return;
+    if (b.dataset.year === '+') { addYear(); return; }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    curYearKey = b.dataset.year; store.set(YEAR_KEY, curYearKey); render(); });
+  $('#menuBtn').onclick = () => $('#sidebar').classList.toggle('open');
+  $('#btnTheme').onclick = () => { store.set(THEME_KEY, isDark() ? 'light' : 'dark'); applyTheme(); render(); };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!store.get(THEME_KEY)) render(); });
+  $('#btnExport').onclick = exportJSON;
+  $('#btnImportJson').onclick = () => $('#fileJson').click();
+  $('#btnXlsx').onclick = () => $('#fileXlsx').click();
+  $('#fileJson').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importJSONFile(f); };
+  $('#fileXlsx').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importExcelFile(f); };
+  window.addEventListener('hashchange', route);
+  if (typeof Chart === 'undefined') { $('#main').innerHTML = '<div class="notice"><b>No se pudo cargar Chart.js.</b> Revisá la conexión a internet y recargá la página.</div>'; return; }
+  route();
+}
+init();
+</script>
+</body>
+</html>
