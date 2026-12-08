@@ -410,9 +410,9 @@
         0
       ],
       "grandes": {
-        "objetivo": 16,
+        "objetivo": 20,
         "prospectados": 6,
-        "cerrados": 3,
+        "cerrados": 6,
         "clientes": [
           {
             "nombre": "Qualab",
@@ -442,6 +442,13 @@
             "nombre": "Multilab",
             "monto": 9000
           }
+        ],
+        "aCerrar": [
+          "Synlab",
+          "Natclar",
+          "Maison",
+          "Risso",
+          "Meplab"
         ]
       }
     },
