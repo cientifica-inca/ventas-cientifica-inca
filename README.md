@@ -41,8 +41,9 @@ Aplicación web de una sola página (`index.html`, todo incluido) para seguir la
 
 ## Notas sobre los datos pre-cargados
 
-- **2025** es de solo lectura en pantalla y solo tiene datos consolidados de la empresa (no hay detalle por vendedor).
-- **2026** es editable. Para cada vendedor se cargaron los objetivos y ventas reales mes a mes. Los totales anuales por línea de producto, tipo de cliente, región, sector y cierres de clientes grandes se repartieron mes a mes en proporción a las ventas reales de cada mes (la suma anual coincide exactamente con el dato original). Las cantidades de clientes (fijos, nuevos, Lima, etc.) arrancan en 0 para que las completes.
-- Se agregó la fila **Ventas Estado** a la tabla de cada vendedor para poder registrar el sector Estado (Georgette).
+- **2025** es de solo lectura en pantalla. Tiene los datos mes a mes de la empresa completa tomados de "CONSOLIDADO DE VENTAS 2025.xlsx" (no hay detalle por vendedor). Se ven en Consolidado General.
+- **2026** es editable. Todos los valores mes a mes de cada vendedor (ventas, cantidades de clientes, líneas de producto, Lima/Provincia, sectores y cierres de clientes grandes) se tomaron de "ANALISIS DE VENTA POR VENDEDOR 2026.xlsx".
+- Se agregaron las filas **Ventas Estado** y **Clientes Estado** a la tabla de cada vendedor para el sector Estado (Georgette).
+- Si un navegador ya tenía datos guardados de la versión anterior, al abrir la plataforma se actualizan solos: se reemplazan las filas que nadie había editado y se conservan las ediciones.
 - **2027** arranca vacío. Con **+ Año** se pueden agregar años siguientes.
 - Los totales de la empresa (Dashboard y Consolidado) se calculan sumando los 4 vendedores. El **objetivo de la empresa** es independiente y se edita en el Consolidado General.
