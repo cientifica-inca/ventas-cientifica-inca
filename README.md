@@ -18,6 +18,9 @@ Aplicación web de una sola página (`index.html`, todo incluido) para seguir la
 - Usá **Exportar JSON** al terminar cada sesión para hacer backup.
 - Guardá ese JSON en Google Drive o en este mismo repositorio (reemplazando `data/backup.json`).
 - En otra computadora: abrí la URL y usá **Importar JSON** para restaurar los datos.
+- **Vendedores:** con **+ Agregar vendedor** (menú lateral) se suma uno nuevo; en la vista de cada vendedor están **Renombrar** y **Eliminar**. Todo vendedor se suma automáticamente al Consolidado y al Dashboard.
+- **Gráficas propias:** en el Dashboard, **+ Agregar gráfica** permite cruzar indicadores (ventas, clientes, líneas, % de realización) por mes, vendedor, año o indicador, con vista previa y plantillas. **⚙ Bloques** oculta o muestra los bloques fijos.
+- El JSON exportado incluye datos, lista de vendedores y gráficas del dashboard.
 
 > Importante: localStorage es propio de cada navegador y computadora. Si borrás los datos de navegación, se pierden los cambios que no hayas exportado.
 
