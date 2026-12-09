@@ -326,12 +326,13 @@ function isYearMap(o) { return o && typeof o === 'object' && !Array.isArray(o) &
 /* Migración de datos guardados en el navegador:
    v2 = datos tomados del Excel (cantidades de clientes, líneas y segmentos mes a mes; 2025 mes a mes).
    Solo se reemplazan las filas 2026 que nadie editó (iguales a la carga inicial anterior) o vacías. */
-const DATA_VERSION = 3, VERSION_KEY = 'ci_data_version';
+const DATA_VERSION = 4, VERSION_KEY = 'ci_data_version';
 const OLD_ROWS_V1 = {"jonny.objetivo":"cqqbt5","jonny.real":"dkkrwo","jonny.vFijos":"j4t0xx","jonny.vNuevos":"19chqrt","jonny.vLima":"wlnvfk","jonny.vProv":"1wg3men","jonny.vOcup":"a4wsud","jonny.vCM":"115zmuv","jonny.vEstado":"7498y7","jonny.cFijos":"7498y7","jonny.cNuevos":"7498y7","jonny.cLima":"7498y7","jonny.cProv":"7498y7","jonny.cOcup":"7498y7","jonny.cCM":"7498y7","jonny.cGrandes":"j5ujyn","jonny.lTox":"11sgmt9","jonny.lHor":"uqsg4a","jonny.lGas":"1ydywuo","jonny.lInf":"o5fqc2","jonny.lHem":"7498y7","jonny.lGlu":"ckqwfb","jonny.lLip":"7498y7","mafer.objetivo":"xifboh","mafer.real":"9b8wv7","mafer.vFijos":"sityh9","mafer.vNuevos":"1oblnlt","mafer.vLima":"bzb6j1","mafer.vProv":"1yqw49g","mafer.vOcup":"1m51vdh","mafer.vCM":"1oprr0f","mafer.vEstado":"7498y7","mafer.cFijos":"7498y7","mafer.cNuevos":"7498y7","mafer.cLima":"7498y7","mafer.cProv":"7498y7","mafer.cOcup":"7498y7","mafer.cCM":"7498y7","mafer.cGrandes":"748iwe","mafer.lTox":"ljcxh4","mafer.lHor":"27goz4","mafer.lGas":"uq770r","mafer.lInf":"yh2emy","mafer.lHem":"116mdxy","mafer.lGlu":"11cexyh","mafer.lLip":"18pc5vw","georgette.objetivo":"11v8xn3","georgette.real":"e8a4yg","georgette.vFijos":"mu2bce","georgette.vNuevos":"b26clz","georgette.vLima":"1wumh1j","georgette.vProv":"9q08g6","georgette.vOcup":"7498y7","georgette.vCM":"7498y7","georgette.vEstado":"y8b14u","georgette.cFijos":"7498y7","georgette.cNuevos":"7498y7","georgette.cLima":"7498y7","georgette.cProv":"7498y7","georgette.cOcup":"7498y7","georgette.cCM":"7498y7","georgette.cGrandes":"19fl0f8","georgette.lTox":"l9vyhs","georgette.lHor":"t2807l","georgette.lGas":"1ptac7k","georgette.lInf":"9ut4u2","georgette.lHem":"1amyqdh","georgette.lGlu":"lfvmit","georgette.lLip":"7498y7","gerencia.objetivo":"9l4eo9","gerencia.real":"syvxu7","gerencia.vFijos":"ggq4f5","gerencia.vNuevos":"1l1obhh","gerencia.vLima":"14truo7","gerencia.vProv":"1f6fgah","gerencia.vOcup":"f9o3ts","gerencia.vCM":"1plrojw","gerencia.vEstado":"7498y7","gerencia.cFijos":"7498y7","gerencia.cNuevos":"7498y7","gerencia.cLima":"7498y7","gerencia.cProv":"7498y7","gerencia.cOcup":"7498y7","gerencia.cCM":"7498y7","gerencia.cGrandes":"6rscku","gerencia.lTox":"wm08kb","gerencia.lHor":"f78q2q","gerencia.lGas":"14wg01n","gerencia.lInf":"1s10jz1","gerencia.lHem":"1pjwaks","gerencia.lGlu":"1ofpndc","gerencia.lLip":"1txxwa6"}
 ;
 const rowHash = s => { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36); };
 function migrate(saved, from) {
-  if (from >= 2) return migrateV3(saved);
+  if (from >= 3) return migrateV4(saved);
+  if (from >= 2) return migrateV4(migrateV3(saved));
   saved['2025'] = SEED['2025'];
   const s26 = saved['2026'], n26 = SEED['2026'];
   if (s26 && n26 && !s26.sinDetalleVendedores) {
@@ -347,7 +348,19 @@ function migrate(saved, from) {
       if (!sv.grandesObj) sv.grandesObj = nv.grandesObj;
     }
   }
-  return migrateV3(saved);
+  return migrateV4(migrateV3(saved));
+}
+// v4: completa las cantidades de clientes 2026 (filas que quedaron en cero) con los datos del Excel de cada vendedor.
+function migrateV4(saved) {
+  const s26 = saved['2026'], n26 = SEED['2026'];
+  if (!s26 || !n26 || s26.sinDetalleVendedores || !s26.vendedores) return saved;
+  for (const [vid, nv] of Object.entries(n26.vendedores || {})) {
+    const sv = s26.vendedores[vid]; if (!sv) continue; sv.rows = sv.rows || {};
+    ['cFijos', 'cNuevos', 'cLima', 'cProv', 'cOcup', 'cCM', 'cEstado', 'cGrandes'].forEach(k => {
+      if (!sum(sv.rows[k]) && nv.rows[k] && sum(nv.rows[k])) sv.rows[k] = nv.rows[k].slice();
+    });
+  }
+  return saved;
 }
 // v3: semáforo de clientes grandes según la hoja "Cierre clientes grandes" del Excel (si seguía con la carga inicial 16 / 6 / 3)
 function migrateV3(saved) {
