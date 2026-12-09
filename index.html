@@ -86,6 +86,27 @@ main{padding:22px;max-width:1500px}
 .card .hint{color:var(--muted);font-size:12px;margin:0 0 10px}
 .chart{position:relative;height:300px}
 .chart.sm{height:190px}
+.dash-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px;align-items:stretch}
+.dash-item{position:relative;min-width:0}
+.dash-item.s-1{grid-column:span 1}.dash-item.s-2{grid-column:span 2}.dash-item.s-3{grid-column:span 3}.dash-item.s-4{grid-column:span 4}
+.dash-item>.card{height:100%;margin:0}
+.dash-item.is-kpis{padding-top:26px}
+.dash-item.is-kpis .kpis{margin:0}
+.item-tools{position:absolute;top:8px;right:8px;z-index:3;display:flex;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2px;box-shadow:var(--shadow);opacity:0;transition:opacity .15s}
+.dash-item.is-kpis .item-tools{top:0}
+.dash-item:hover .item-tools,.dash-item:focus-within .item-tools,.dash-item.dragging .item-tools{opacity:1}
+@media (hover:none){.item-tools{opacity:1}}
+.item-tools button{padding:2px 7px;font-size:12px;border:0;background:transparent;color:var(--muted);border-radius:6px;line-height:1.4}
+.item-tools button:hover{background:var(--primary-soft);color:var(--primary)}
+.item-tools .szs{display:flex;gap:1px;padding:0 3px;margin:0 2px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.item-tools button.sz{min-width:24px;font-weight:600}
+.item-tools button.sz.on{background:var(--primary);color:#fff}
+.drag-h{cursor:grab;touch-action:none;user-select:none;padding:2px 7px;color:var(--muted);font-size:15px;line-height:1}
+.dash-grid.is-dragging{cursor:grabbing;user-select:none}
+.dash-item.dragging{opacity:.55;outline:2px dashed var(--primary);outline-offset:3px;border-radius:12px}
+.dash-tip{margin:-8px 0 12px;font-size:12px;color:var(--muted)}
+@media (max-width:1180px){.dash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-item.s-1{grid-column:span 1}.dash-item.s-2,.dash-item.s-3,.dash-item.s-4{grid-column:span 2}}
+@media (max-width:640px){.dash-grid{grid-template-columns:1fr}.dash-item.s-1,.dash-item.s-2,.dash-item.s-3,.dash-item.s-4{grid-column:span 1}}
 .grid4.fit{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 .grid2.custom{margin-bottom:14px}
 .grid2.custom .card.full{grid-column:1/-1}
@@ -228,7 +249,7 @@ const DEFAULT_VENDORS = [
   {id:'gerencia', name:'Gerencia', short:'Gerencia'},
 ];
 let VENDORS = DEFAULT_VENDORS.map(v => ({...v}));
-const vLabel = v => v.name.toLowerCase().includes(v.short.toLowerCase()) ? v.name : `${v.name} (${v.short})`;
+const vLabel = v => v.name;
 const vById = id => VENDORS.find(v => v.id === id);
 const ROWS = [
   {g:'Ventas (S/)'},
@@ -411,11 +432,29 @@ function adoptVendors(yearMap, list) {
     for (const id of Object.keys(y.vendedores)) if (!vById(id)) VENDORS.push({id, name: id.charAt(0).toUpperCase() + id.slice(1), short: id.charAt(0).toUpperCase() + id.slice(1)});
   saveVendors();
 }
-let DASH = {hidden: [], custom: []};
+let DASH = {hidden: [], custom: [], layout: []};
+// Bloques fijos del dashboard, en su orden y tamaño iniciales (tamaño = columnas de 4: 1 chico, 2 mediano, 3 grande, 4 completo).
+const DASH_FIXED = [['kpis', 4], ['objreal', 4], ['d-lin', 1], ['d-sec', 1], ['d-reg', 1], ['d-tipo', 1], ['semaforo', 2], ['yoy', 2]];
+const SIZES = [[1, 'Chico (¼ del ancho)', '¼'], [2, 'Mediano (½ del ancho)', '½'], [3, 'Grande (¾ del ancho)', '¾'], [4, 'Completo (todo el ancho)', '1']];
+const newChartId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function normDash(d) {
+  d = d || {};
+  const custom = Array.isArray(d.custom) ? d.custom.filter(c => c && Array.isArray(c.metrics)) : [];
+  custom.forEach(c => { if (!c.id) c.id = newChartId(); });
+  const known = new Map([...DASH_FIXED.map(([id, s]) => [id, s]), ...custom.map(c => [c.id, c.w === 'full' ? 4 : 2])]);
+  const layout = [], seen = new Set();
+  for (const it of Array.isArray(d.layout) ? d.layout : []) if (it && known.has(it.id) && !seen.has(it.id)) { seen.add(it.id); layout.push({id: it.id, s: [1, 2, 3, 4].includes(+it.s) ? +it.s : known.get(it.id)}); }
+  // Gráficas propias que falten van después de los KPIs; bloques fijos que falten, al final.
+  const missingC = custom.filter(c => !seen.has(c.id)).map(c => ({id: c.id, s: known.get(c.id)}));
+  if (missingC.length) { const k = layout.findIndex(x => x.id === 'kpis'); layout.splice(k >= 0 ? k + 1 : 0, 0, ...missingC); missingC.forEach(x => seen.add(x.id)); }
+  for (const [id, s] of DASH_FIXED) if (!seen.has(id)) { if (id === 'kpis') layout.unshift({id, s}); else layout.push({id, s}); }
+  return {hidden: Array.isArray(d.hidden) ? d.hidden : [], custom, layout};
+}
 function loadDash() {
   let d = null; try { d = JSON.parse(store.get(DASH_KEY)); } catch (e) { d = null; }
-  DASH = {hidden: Array.isArray(d && d.hidden) ? d.hidden : [], custom: Array.isArray(d && d.custom) ? d.custom.filter(c => c && Array.isArray(c.metrics)) : []};
+  DASH = normDash(d);
 }
+const layoutOf = id => DASH.layout.find(x => x.id === id);
 function saveDash() { store.set(DASH_KEY, JSON.stringify(DASH)); }
 
 /* =================== Cálculos =================== */
@@ -593,8 +632,10 @@ function wireCells() {
     if (act === 'renVendor') renameVendor(curView.slice(2));
     if (act === 'delVendor') deleteVendor(curView.slice(2));
     if (act === 'dAdd') chartBuilder(-1);
-    if (act === 'dEdit') chartBuilder(+b.dataset.i);
-    if (act === 'dDel') deleteCustomChart(+b.dataset.i);
+    if (act === 'dEdit') chartBuilder(DASH.custom.findIndex(c => c.id === b.dataset.id));
+    if (act === 'dDel') deleteCustomChart(DASH.custom.findIndex(c => c.id === b.dataset.id));
+    if (act === 'dSize') setItemSize(b.dataset.id, +b.dataset.s);
+    if (act === 'dHide') { DASH.hidden.push(b.dataset.id); saveDash(); render(); toast('Bloque oculto: lo podés volver a mostrar desde ⚙ Bloques'); }
     if (act === 'dMove') { const i = +b.dataset.i, j = i + (+b.dataset.d), c = DASH.custom; if (j >= 0 && j < c.length) { [c[i], c[j]] = [c[j], c[i]]; saveDash(); render(); } }
     if (act === 'dBlocks') blocksModal();
   });
@@ -623,9 +664,7 @@ function viewDashboard() {
     <table class="mini"><thead><tr><th>Vendedor</th><th>Objetivo</th><th>Cerrados</th><th style="width:35%">Avance</th></tr></thead><tbody>
     ${VENDORS.map(v => `<tr><td>${v.short}</td><td>${cellHTML('gv.' + v.id, Y.vendedores[v.id].grandesObj, 0, ro)}</td><td id="gvr-${v.id}"></td><td id="gvp-${v.id}"></td></tr>`).join('')}</tbody></table>` : '';
 
-  const H = k => DASH.hidden.includes(k);
-  const dons = [['d-lin', lineas], ['d-sec', sector], ['d-reg', region], ['d-tipo', tipo]].filter(([k]) => !H(k)).map(x => x[1].html);
-  const semHTML = H('semaforo') ? '' : `
+  const semHTML = `
       <div class="card"><h3>Semáforo de Clientes Grandes</h3><p class="hint">Objetivo de clientes grandes de la empresa y su avance</p>
         <div class="sem"><div class="light" id="sem-light"></div>
           <div class="stats">
@@ -642,17 +681,28 @@ function viewDashboard() {
         ${ro ? '' : '<button data-act="addPend" style="margin-top:8px">+ Agregar prospecto</button>'}
         ${vendorGrandes}
       </div>`;
-  const yoyHTML = H('yoy') ? '' : `<div class="card"><h3>Comparativa interanual</h3><p class="hint">Ventas reales por mes de cada año</p><div class="chart" style="height:380px"><canvas id="c-yoy"></canvas></div></div>`;
-  const bottom = [semHTML, yoyHTML].filter(Boolean);
+  const blockHTML = {
+    kpis: '<div class="kpis" id="k-dash"></div>',
+    objreal: `<div class="card"><h3>Objetivo vs Real mensual</h3><p class="hint">Empresa total, 12 meses</p><div class="chart"><canvas id="c-dash-bar"></canvas></div></div>`,
+    'd-lin': lineas.html, 'd-sec': sector.html, 'd-reg': region.html, 'd-tipo': tipo.html,
+    semaforo: semHTML,
+    yoy: `<div class="card"><h3>Comparativa interanual</h3><p class="hint">Ventas reales por mes de cada año</p><div class="chart" style="height:380px"><canvas id="c-yoy"></canvas></div></div>`,
+  };
+  DASH.custom.forEach(c => blockHTML[c.id] = customCard(c));
+  const items = DASH.layout.filter(it => blockHTML[it.id] && !DASH.hidden.includes(it.id)).map(it => {
+    const isC = !!DASH.custom.find(c => c.id === it.id);
+    const sizes = SIZES.map(([n, l, t]) => `<button class="sz${n === it.s ? ' on' : ''}" data-act="dSize" data-id="${it.id}" data-s="${n}" title="${l}" aria-label="${l}">${t}</button>`).join('');
+    return `<div class="dash-item s-${it.s}${it.id === 'kpis' ? ' is-kpis' : ''}" data-id="${it.id}">
+      <div class="item-tools"><span class="drag-h" title="Arrastrar para mover" aria-label="Arrastrar para mover">⠿</span><span class="szs">${sizes}</span>${isC ? `<button data-act="dEdit" data-id="${it.id}" title="Editar gráfica" aria-label="Editar gráfica">✎</button>` : ''}<button data-act="${isC ? 'dDel' : 'dHide'}" data-id="${it.id}" title="${isC ? 'Quitar gráfica' : 'Ocultar bloque (se vuelve a mostrar desde ⚙ Bloques)'}" aria-label="Quitar">✕</button></div>
+      ${blockHTML[it.id]}</div>`;
+  }).join('');
   const tools = `<button data-act="dAdd" title="Crear una gráfica nueva cruzando indicadores, vendedores, meses y años">+ Agregar gráfica</button><button data-act="dBlocks" title="Elegir qué bloques fijos se muestran">⚙ Bloques</button>`;
   $('#main').innerHTML = head('Dashboard General', `Resumen de la empresa · ${curYearKey}`, tools)
-    + (H('kpis') ? '' : '<div class="kpis" id="k-dash"></div>')
-    + (DASH.custom.length ? `<div class="grid2 custom">${DASH.custom.map(customCard).join('')}</div>` : '')
-    + (H('objreal') ? '' : `<div class="card"><h3>Objetivo vs Real mensual</h3><p class="hint">Empresa total, 12 meses</p><div class="chart"><canvas id="c-dash-bar"></canvas></div></div>`)
-    + (dons.length ? `<div class="grid4${dons.length < 4 ? ' fit' : ''}">${dons.join('')}</div>` : '')
-    + (bottom.length === 2 ? `<div class="grid2">${bottom.join('')}</div>` : bottom.join(''))
-    + (!DASH.custom.length ? `<div class="notice">¿Querés ver otra cosa? Con <b>+ Agregar gráfica</b> armás gráficas propias cruzando ventas, clientes y líneas por mes, vendedor o año. Con <b>⚙ Bloques</b> ocultás los bloques fijos que no uses.</div>` : '');
+    + `<p class="dash-tip">Arrastrá cada gráfica desde <b>⠿</b> para cambiarla de lugar y usá <b>¼ ½ ¾ 1</b> para elegir su tamaño.</p>`
+    + `<div class="dash-grid" id="dash-grid">${items}</div>`
+    + (!DASH.custom.length ? `<div class="notice">¿Querés ver otra cosa? Con <b>+ Agregar gráfica</b> armás gráficas propias cruzando ventas, clientes y líneas por mes, vendedor o año. Con <b>⚙ Bloques</b> ocultás o volvés a mostrar los bloques fijos.</div>` : '');
   mountCustom();
+  wireDashDrag();
 
   bind('k-dash', () => {
     const a = agg(cur()), obj = sum(a.obj), real = sum(a.real), p = pctN(real, obj), gap = obj - real;
@@ -973,13 +1023,51 @@ function chartSpec(cfg) {
   }
   return {type: pie ? c.type : (c.type === 'line' || area) ? 'line' : 'bar', fn, options, cfg: c, mixed: c.x === 'ind' && new Set(c.metrics.map(k => METRIC[k].u)).size > 1};
 }
-function customCard(c, i) {
+function customCard(c) {
   const s = chartSpec(c);
-  return `<div class="card${s.cfg.w === 'full' ? ' full' : ''}"><div class="card-head"><div><h3>${esc(s.cfg.title || autoTitle(s.cfg))}</h3><p class="hint">${esc(cfgSubtitle(s.cfg))}</p></div>
-    <div class="card-tools"><button class="ghost" data-act="dMove" data-i="${i}" data-d="-1" title="Mover antes" aria-label="Mover antes">↑</button><button class="ghost" data-act="dMove" data-i="${i}" data-d="1" title="Mover después" aria-label="Mover después">↓</button><button class="ghost" data-act="dEdit" data-i="${i}" title="Editar gráfica" aria-label="Editar gráfica">✎</button><button class="ghost" data-act="dDel" data-i="${i}" title="Quitar gráfica" aria-label="Quitar gráfica">✕</button></div></div>
-    <div class="chart"><canvas id="cc-${i}"></canvas></div></div>`;
+  return `<div class="card"><h3>${esc(s.cfg.title || autoTitle(s.cfg))}</h3><p class="hint">${esc(cfgSubtitle(s.cfg))}</p>
+    <div class="chart"><canvas id="cc-${c.id}"></canvas></div></div>`;
 }
-function mountCustom() { DASH.custom.forEach((c, i) => { const s = chartSpec(c); chart('cc-' + i, s.type, s.fn, s.options); }); }
+function mountCustom() { DASH.custom.forEach(c => { const s = chartSpec(c); chart('cc-' + c.id, s.type, s.fn, s.options); }); }
+// Arrastrar y soltar (mouse y pantallas táctiles) para reordenar el dashboard.
+function wireDashDrag() {
+  const grid = $('#dash-grid'); if (!grid) return;
+  grid.addEventListener('pointerdown', e => {
+    const h = e.target.closest('.drag-h'); if (!h || e.button > 0) return;
+    const item = h.closest('.dash-item'); e.preventDefault();
+    try { h.setPointerCapture(e.pointerId); } catch (_) {}
+    item.classList.add('dragging'); grid.classList.add('is-dragging');
+    let scrollT = null;
+    const move = ev => {
+      clearInterval(scrollT);
+      if (ev.clientY < 70) scrollT = setInterval(() => window.scrollBy(0, -14), 16);
+      else if (ev.clientY > innerHeight - 70) scrollT = setInterval(() => window.scrollBy(0, 14), 16);
+      const el = document.elementFromPoint(ev.clientX, ev.clientY), t = el && el.closest('.dash-item');
+      if (!t || t === item || t.parentNode !== grid) return;
+      const r = t.getBoundingClientRect(), wide = r.width > grid.clientWidth * .6;
+      const after = wide ? ev.clientY > r.top + r.height / 2 : ev.clientX > r.left + r.width / 2;
+      if (after) { if (t.nextSibling !== item) grid.insertBefore(item, t.nextSibling); }
+      else if (t.previousSibling !== item) grid.insertBefore(item, t);
+    };
+    const up = () => {
+      clearInterval(scrollT);
+      h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+      item.classList.remove('dragging'); grid.classList.remove('is-dragging');
+      const order = [...grid.children].map(x => x.dataset.id);
+      const vis = order.map(id => layoutOf(id)).filter(Boolean), rest = DASH.layout.filter(x => !order.includes(x.id));
+      const before = DASH.layout.map(x => x.id).join();
+      DASH.layout = [...vis, ...rest]; saveDash();
+      if (DASH.layout.map(x => x.id).join() !== before) toast('Orden del dashboard guardado');
+    };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+}
+function setItemSize(id, s) {
+  const it = layoutOf(id); if (!it) return;
+  it.s = s; saveDash();
+  const el = document.querySelector(`.dash-item[data-id="${id}"]`);
+  if (el) { el.className = el.className.replace(/\bs-\d\b/, 's-' + s); el.querySelectorAll('.sz').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
+}
 
 async function chartBuilder(idx) {
   const c0 = normCfg(idx >= 0 ? DASH.custom[idx] : {metrics: ['real'], x: 'mes', type: 'bar'});
@@ -989,7 +1077,7 @@ async function chartBuilder(idx) {
     <div>
       <label>Partir de una plantilla<select id="cb-tpl"><option value="">— Elegí una idea (opcional) —</option>${CB_TEMPLATES.map(([l], i) => `<option value="${i}">${esc(l)}</option>`).join('')}</select></label>
       <label>Título<input id="cb-title" value="${esc(c0.title)}" placeholder="Automático"></label>
-      <div class="row2"><label>Tipo de gráfica<select id="cb-type">${opt(CB_TYPES, c0.type)}</select></label><label>Tamaño<select id="cb-w">${opt([['half', 'Media pantalla'], ['full', 'Ancho completo']], c0.w)}</select></label></div>
+      <div class="row2"><label>Tipo de gráfica<select id="cb-type">${opt(CB_TYPES, c0.type)}</select></label><label>Tamaño<select id="cb-w">${opt(SIZES.map(([n, l]) => [String(n), l]), String(idx >= 0 && layoutOf(DASH.custom[idx].id) ? layoutOf(DASH.custom[idx].id).s : 2))}</select></label></div>
       <div class="row2"><label>Eje horizontal (agrupar por)<select id="cb-x">${opt(CB_X, c0.x)}</select></label><label>Separar en series<select id="cb-split">${opt(CB_SPLIT, c0.split)}</select></label></div>
       <div class="row2"><label>Vendedor<select id="cb-vend">${opt([['emp', 'Toda la empresa'], ...VENDORS.map(v => [v.id, v.short])], c0.vend)}</select></label><label>Año<select id="cb-year">${opt([['cur', 'El año elegido en el menú'], ...Object.keys(YEARS).sort().map(y => [y, y])], c0.year)}</select></label></div>
       <label class="chk"><input type="checkbox" id="cb-cum"${c0.cum ? ' checked' : ''}> Mostrar valores acumulados mes a mes</label>
@@ -1032,13 +1120,15 @@ async function chartBuilder(idx) {
   const c = read(); if (prev) prev.destroy();
   if (!ok) return;
   if (!c.metrics.length) c.metrics = ['real'];
-  if (idx >= 0) DASH.custom[idx] = c; else DASH.custom.push(c);
+  const size = +c.w || 2; delete c.w;
+  if (idx >= 0) { c.id = DASH.custom[idx].id; DASH.custom[idx] = c; const it = layoutOf(c.id); if (it) it.s = size; }
+  else { c.id = newChartId(); DASH.custom.push(c); const k = DASH.layout.findIndex(x => x.id === 'kpis'); DASH.layout.splice(k >= 0 ? k + 1 : 0, 0, {id: c.id, s: size}); }
   saveDash(); render(); toast(idx >= 0 ? 'Gráfica actualizada' : 'Gráfica agregada al dashboard');
 }
 async function deleteCustomChart(i) {
   const c = DASH.custom[i]; if (!c) return;
   if (!await confirmModal('Quitar gráfica', `<p>¿Quitar <b>${esc(c.title || autoTitle(normCfg(c)))}</b> del dashboard? Los datos no se tocan.</p>`, 'Quitar')) return;
-  DASH.custom.splice(i, 1); saveDash(); render();
+  DASH.custom.splice(i, 1); DASH.layout = DASH.layout.filter(x => x.id !== c.id); saveDash(); render();
 }
 async function blocksModal() {
   const ok = await confirmModal('Elegir bloques del dashboard', `<p class="hint" style="color:var(--muted);font-size:13px">Marcá los bloques fijos que querés ver. Tus gráficas personalizadas se editan o quitan desde cada tarjeta (✎ y ✕).</p>
@@ -1110,7 +1200,7 @@ async function importJSONFile(file) {
   const ok = await confirmModal('Importar backup JSON', `<p>Archivo: <b>${esc(file.name)}</b></p><ul>${lines}</ul>${Array.isArray(extraV) ? `<p>Vendedores: ${extraV.map(v => esc(v && v.name)).join(', ')}</p>` : ''}${extraD ? '<p>Incluye la configuración de gráficas del dashboard.</p>' : ''}<p class="warn">Los años incluidos en el archivo reemplazarán por completo los datos actuales de esos años en este navegador.</p>`, 'Restaurar datos');
   if (!ok) return;
   adoptVendors(data, extraV);
-  if (extraD && Array.isArray(extraD.custom)) { DASH = {hidden: Array.isArray(extraD.hidden) ? extraD.hidden : [], custom: extraD.custom.filter(c => c && Array.isArray(c.metrics))}; saveDash(); }
+  if (extraD && Array.isArray(extraD.custom)) { DASH = normDash(extraD); saveDash(); }
   for (const k of Object.keys(data)) YEARS[k] = normYear(data[k], k);
   for (const k of Object.keys(YEARS)) YEARS[k] = normYear(YEARS[k], k);
   if (!YEARS[curYearKey]) curYearKey = Object.keys(YEARS).sort().pop();
